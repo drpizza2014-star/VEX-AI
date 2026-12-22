@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: vex-ai
+    runtime: node
+    plan: free
+    buildCommand: npm install --no-audit --no-fund --legacy-peer-deps && npm run build
+    startCommand: npx tsx server.ts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: Asia/Manila
+      - key: ENABLE_GOOGLE_SEARCH_GROUNDING
+        value: "false"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

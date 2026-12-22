@@ -1890,14 +1890,14 @@ function CrustWorkspace() {
       {!isOnline && (
         <div
           role="alert"
-          className="w-full px-4 py-2 bg-red-950 border-b border-red-800 text-red-100 text-xs font-medium text-center"
+          className="shrink-0 w-full px-4 py-2 pt-[max(env(safe-area-inset-top,0px),0.5rem)] bg-red-950 border-b border-red-800 text-red-100 text-xs font-medium text-center"
         >
           No internet connection — check your Wi-Fi or mobile data. VEX AI will reconnect automatically.
         </div>
       )}
       <HostedAccessNotice visible={Boolean(cookieIssueReason)} reason={cookieIssueReason} />
       {apiLoadError && (
-        <div role="alert" className="app-container pt-3">
+        <div role="alert" className="shrink-0 app-container pt-[max(env(safe-area-inset-top,0px),0.75rem)] pb-2">
           <div className="rounded-2xl border border-red-500/30 bg-zinc-50 dark:bg-[#111113] px-4 py-3.5 space-y-3 text-base sm:text-sm text-red-600 dark:text-red-400">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="font-medium leading-snug">{apiLoadError}</span>

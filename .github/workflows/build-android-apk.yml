@@ -50,6 +50,8 @@ jobs:
       - name: Build web app
         env:
           NODE_ENV: production
+          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: npm run build
 
       - name: Sync Capacitor Android project

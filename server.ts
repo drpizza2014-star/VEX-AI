@@ -484,6 +484,9 @@ function addOriginWithWwwVariant(rawUrl: string): void {
 if (process.env.APP_URL?.trim()) {
   addOriginWithWwwVariant(process.env.APP_URL);
 }
+if (process.env.RENDER_EXTERNAL_URL?.trim()) {
+  addOriginWithWwwVariant(process.env.RENDER_EXTERNAL_URL);
+}
 if (process.env.ALLOWED_ORIGINS?.trim()) {
   for (const entry of process.env.ALLOWED_ORIGINS.split(',')) {
     if (entry.trim()) addOriginWithWwwVariant(entry);
