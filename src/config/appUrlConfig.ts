@@ -1,5 +1,5 @@
 export const DEFAULT_PRODUCTION_APP_URL =
-  'https://ais-pre-3vrwvrci5hduwqeehxrajr-288646127473.asia-northeast1.run.app';
+  'https://vex-ai-w1v9.onrender.com';
 
 export function isDevPreviewOrigin(urlOrHost: string): boolean {
   const value = urlOrHost.trim().toLowerCase();
