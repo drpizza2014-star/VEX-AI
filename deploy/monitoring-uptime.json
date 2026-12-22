@@ -1,0 +1,24 @@
+{
+  "displayName": "Crust AI Health Check (Every 5 Minutes)",
+  "monitoredResource": {
+    "type": "uptime_url",
+    "labels": {
+      "host": "ais-pre-3vrwvrci5hduwqeehxrajr-288646127473.asia-northeast1.run.app"
+    }
+  },
+  "httpCheck": {
+    "path": "/health",
+    "port": 443,
+    "useSsl": true,
+    "validateSsl": true,
+    "requestMethod": "GET",
+    "acceptedResponseStatusCodes": [
+      {
+        "statusClass": "STATUS_CLASS_2XX"
+      }
+    ]
+  },
+  "period": "300s",
+  "timeout": "10s",
+  "checkerType": "STATIC_IP_CHECKERS"
+}

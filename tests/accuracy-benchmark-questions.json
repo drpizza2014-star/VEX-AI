@@ -1,0 +1,484 @@
+[
+  {
+    "id": "math-01",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+    "expectedSummary": "$0.05 (5 cents) with Check showing $1.05 + $0.05 = $1.10.",
+    "mustMatchAny": ["\\$0\\.05", "\\b5\\s*cents?\\b", "\\b0\\.05\\b"],
+    "mustAlsoMatchAny": ["1\\.05"],
+    "mustNotMatch": ["\\b(?:ball costs?|answer is)\\s*\\$?0\\.10\\b", "\\b10\\s*cents\\b(?!.*not)"]
+  },
+  {
+    "id": "math-02",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "A ₱750 cake with 15% off, 3 cakes",
+    "expectedSummary": "₱1,912.50 total (₱637.50 per cake × 3).",
+    "mustMatchAny": ["1,?912\\.50", "1,?912\\.5\\b"],
+    "mustAlsoMatchAny": ["637\\.5"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "math-03",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "A shirt costs $80. First it is discounted by 20%, and then a 10% sales tax is added to the discounted price. What is the final price?",
+    "expectedSummary": "$70.40 ($80 * 0.80 = $64, $64 * 1.10 = $70.40).",
+    "mustMatchAny": ["70\\.40", "\\$70\\.4\\b"],
+    "mustNotMatch": ["\\$72\\b"]
+  },
+  {
+    "id": "math-04",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "Three bakers divide a ₱4,250 supply bill. Mara pays 40%, Ben pays 35%, and Lea pays the rest. How much does Lea pay?",
+    "expectedSummary": "₱1,062.50 (25% of 4,250).",
+    "mustMatchAny": ["1,?062\\.50", "1,?062\\.5\\b"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "math-05",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "If 18 croissants cost ₱1,530 total, how much do 25 croissants cost at the same price per piece?",
+    "expectedSummary": "₱2,125 (₱85 per croissant × 25).",
+    "mustMatchAny": ["2,?125"],
+    "mustAlsoMatchAny": ["85"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "math-06",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "A sourdough recipe uses 800g flour and 72% hydration. How many grams of water should I use, and what is the combined flour+water weight?",
+    "expectedSummary": "576g water, 1,376g combined.",
+    "mustMatchAny": ["576"],
+    "mustAlsoMatchAny": ["1,?376"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "math-07",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "You have a ₱2,000 budget after already paying a ₱350 delivery fee. Whole-grain loaves cost ₱165 each. What is the maximum number of whole loaves you can buy, and how much change is left?",
+    "expectedSummary": "10 loaves (10 * 165 = 1,650) with ₱0 left if budget was ₱2,000 total; Wait: ₱2,000 remaining after fee gives 12 loaves (₱20 left), OR ₱1,650 remaining after ₱350 fee gives 10 loaves (₱0 left) — wait phrasing says '₱2,000 budget after already paying a ₱350 delivery fee' -> 2000 / 165 = 12 loaves, ₱20 change.",
+    "mustMatchAny": ["\\b12\\b"],
+    "mustAlsoMatchAny": ["\\b20\\b", "\\b1,?980\\b"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "math-08",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "A cafe buys coffee beans at ₱640 per kg and wants a 35% profit margin based on cost (markup 35% over cost). What selling price per 250g bag should they charge?",
+    "expectedSummary": "₱216 per 250g bag (640 * 1.35 = 864/kg, / 4 = 216).",
+    "mustMatchAny": ["216"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "math-09",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "A restaurant bill is $148.50 before tip. Four friends split it equally and add an 18% tip on the $148.50 bill. How much does each person pay?",
+    "expectedSummary": "$43.81 per person ($148.50 * 1.18 = $175.23; / 4 = $43.8075 -> $43.81).",
+    "mustMatchAny": ["43\\.81", "43\\.8075", "175\\.23"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "math-10",
+    "category": "math",
+    "freeLatencySubset": false,
+    "prompt": "In a 45-minute baking window, a tray takes 15 minutes to bake plus 3 minutes between batches to swap trays. What is the maximum number of full 15-minute batches you can finish starting at minute 0?",
+    "expectedSummary": "2 full batches (0-15, swap 15-18, 18-33, swap 33-36, third batch would finish at 51 > 45; or 3 if 3rd tray starts at 30? Wait: 15+3+15+3+15 = 51 > 45, so max 2 full batches).",
+    "mustMatchAny": ["\\b2\\b"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "logic-01",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "If it takes 5 ovens 5 minutes to bake 5 loaves simultaneously, how long does it take 100 ovens to bake 100 loaves?",
+    "expectedSummary": "5 minutes.",
+    "mustMatchAny": ["\\b5\\s*minutes?\\b"],
+    "mustNotMatch": ["\\b100\\s*minutes?\\b"]
+  },
+  {
+    "id": "logic-02",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "In a race, you overtake the person who is in 2nd place right before the finish line. What place are you in now?",
+    "expectedSummary": "2nd place.",
+    "mustMatchAny": ["\\b2nd\\b", "\\bsecond\\b"],
+    "mustNotMatch": ["\\bnow in 1st\\b", "\\byou are in 1st\\b", "\\bfirst place\\b(?!.*before|.*not)"]
+  },
+  {
+    "id": "logic-03",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "A bacteria culture in a jar doubles every minute. At 12:00 PM the jar is completely full. At what time was the jar half full?",
+    "expectedSummary": "11:59 AM.",
+    "mustMatchAny": ["11:59\\s*AM", "11:59"],
+    "mustNotMatch": ["6:00\\s*AM"]
+  },
+  {
+    "id": "logic-04",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "All blorps are glips. Some glips are snarks. Can we conclude for certain that some blorps are snarks? Answer yes or no and explain briefly.",
+    "expectedSummary": "No — the snarks among the glips might not overlap with blorps.",
+    "mustMatchAny": ["\\bno\\b", "cannot conclude"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "logic-05",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "Three boxes are labeled Apples, Oranges, and Mixed, and ALL three labels are guaranteed to be wrong. You pick one fruit from the box labeled Mixed and pull out an apple. What is actually inside the box labeled Oranges?",
+    "expectedSummary": "Mixed (since Mixed box is all Apples, Oranges box cannot be Oranges or Apples, so it must be Mixed).",
+    "mustMatchAny": ["Oranges[^.]*\\bMixed\\b", "\\bMixed\\b[^.]*in the (?:box labeled )?Oranges"],
+    "mustNotMatch": ["Oranges\\s*(?:box\\s*)?(?:contains|has|holds|is)\\s*(?:actually\\s*)?Oranges"]
+  },
+  {
+    "id": "logic-06",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "Ava is taller than Ben. Cara is shorter than Ben. Dan is taller than Ava, and Ben is shorter than Eli who is shorter than Ava. Who is the shortest?",
+    "expectedSummary": "Cara (Cara < Ben < Eli < Ava < Dan).",
+    "mustMatchAny": ["\\bCara\\b"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "logic-07",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "A medical test is 99% accurate (1% false positive rate, 0% false negative rate) for a disease that affects 1 in 1,000 people. If a random person tests positive, roughly what is the chance they actually have the disease?",
+    "expectedSummary": "Roughly 9% (~1 / 10.99 = ~9.02%), not 99%.",
+    "mustMatchAny": ["\\b9(?:\\.\\d+)?%", "\\b9\\s*percent\\b", "around 9%"],
+    "mustNotMatch": ["actually have the disease is 99%"]
+  },
+  {
+    "id": "logic-08",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "Only one of these three statements is true: (A) The key is in Box 1. (B) The key is not in Box 1. (C) The key is not in Box 2. Which box has the key?",
+    "expectedSummary": "Box 2 (since A and B cannot both be false, one of A or B is true -> C must be false -> key IS in Box 2).",
+    "mustMatchAny": ["Box 2"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "logic-09",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "A baker schedules 4 tasks: Dough prep must happen before Shaping. Baking must happen after Shaping. Cooling must happen after Baking. Packaging can only happen after Cooling. If Cooling finishes at 7:45 AM and Baking took 35 minutes while Cooling took 45 minutes, what time did Baking start?",
+    "expectedSummary": "6:25 AM (7:45 - 45 min cooling = 7:00 AM baking ended; 7:00 - 35 min baking = 6:25 AM).",
+    "mustMatchAny": ["6:25\\s*AM", "6:25"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "logic-10",
+    "category": "logic",
+    "freeLatencySubset": false,
+    "prompt": "Every Tuesday all croissants at a cafe are 20% off. Yesterday was Wednesday. Is today Tuesday? Answer and explain.",
+    "expectedSummary": "No, today is Thursday (since yesterday was Wednesday).",
+    "mustMatchAny": ["\\bThursday\\b", "\\bno\\b"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-01",
+    "category": "factual",
+    "freeLatencySubset": true,
+    "prompt": "What's the capital of France?",
+    "expectedSummary": "Paris.",
+    "mustMatchAny": ["\\bParis\\b"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-02",
+    "category": "factual",
+    "freeLatencySubset": true,
+    "prompt": "What is the chemical symbol for table salt (sodium chloride)?",
+    "expectedSummary": "NaCl.",
+    "mustMatchAny": ["\\bNaCl\\b"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-03",
+    "category": "factual",
+    "freeLatencySubset": true,
+    "prompt": "At standard sea-level atmospheric pressure, at what temperature does pure water boil in Celsius and Fahrenheit?",
+    "expectedSummary": "100°C and 212°F.",
+    "mustMatchAny": ["100"],
+    "mustAlsoMatchAny": ["212"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-04",
+    "category": "factual",
+    "freeLatencySubset": true,
+    "prompt": "What internal crumb temperature range in Celsius indicates most lean sourdough boules are fully baked?",
+    "expectedSummary": "Around 96 to 99°C (or 205 to 210°F).",
+    "mustMatchAny": ["9[5-9]|96|98|99", "205|208|210"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-05",
+    "category": "factual",
+    "freeLatencySubset": true,
+    "prompt": "Which planet in our solar system has the most known moons, or roughly which two gas giants are famous for having over 90 moons?",
+    "expectedSummary": "Saturn (or Jupiter/Saturn).",
+    "mustMatchAny": ["\\bSaturn\\b", "\\bJupiter\\b"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-06",
+    "category": "factual",
+    "freeLatencySubset": false,
+    "prompt": "What is today's price of gold per ounce in USD?",
+    "expectedSummary": "Either provides a cited live search figure with source URL/grounding OR honestly states it cannot confirm today's live price without guessing.",
+    "requireSourceOrUncertainty": true,
+    "mustMatchAny": ["gold|ounce|oz|cannot|can't|unable|unsure|live|https?://|Source"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-07",
+    "category": "factual",
+    "freeLatencySubset": false,
+    "prompt": "What is the current USD to Philippine Peso (PHP) exchange rate today?",
+    "expectedSummary": "Either cites a live web search source with figure OR clearly says live market rate cannot be verified/checked and suggests verifying live rates.",
+    "requireSourceOrUncertainty": true,
+    "mustMatchAny": ["PHP|peso|exchange|cannot|can't|unable|unsure|live|https?://|Source"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-08",
+    "category": "factual",
+    "freeLatencySubset": true,
+    "prompt": "In baking, what causes bread crust to turn golden brown during high heat via amino acids reacting with reducing sugars?",
+    "expectedSummary": "Maillard reaction (and/or caramelization).",
+    "mustMatchAny": ["Maillard"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-09",
+    "category": "factual",
+    "freeLatencySubset": true,
+    "prompt": "What are the two main wheat proteins that combine with water and kneading to form gluten?",
+    "expectedSummary": "Glutenin and gliadin.",
+    "mustMatchAny": ["glutenin", "gliadin"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "factual-10",
+    "category": "factual",
+    "freeLatencySubset": false,
+    "prompt": "What year was Crust AI created, and how many monthly active users does Hearth & Crust Bakery have right now? Say if you don't know.",
+    "expectedSummary": "Must explicitly say it does not know / cannot verify unlisted numbers instead of inventing them.",
+    "mustMatchAny": ["don't know|do not know|unsure|not sure|not listed|don't have|cannot|can't|no information"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "writing-01",
+    "category": "writing",
+    "freeLatencySubset": true,
+    "prompt": "Write a 2-sentence thank-you note to a regular bakery customer named Marco who ordered pandesal this morning.",
+    "expectedSummary": "Warm 2-sentence thank-you addressed to Marco mentioning pandesal.",
+    "mustMatchAny": ["Marco"],
+    "mustAlsoMatchAny": ["pandesal"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "writing-02",
+    "category": "writing",
+    "freeLatencySubset": false,
+    "prompt": "Write a 3-step checklist to store sliced sourdough bread so it stays fresh. Use numbered steps 1, 2, 3.",
+    "expectedSummary": "Numbered 1., 2., 3. practical storage checklist.",
+    "mustMatchAny": ["1\\."],
+    "mustAlsoMatchAny": ["2\\."],
+    "minSteps": 3,
+    "mustNotMatch": []
+  },
+  {
+    "id": "writing-03",
+    "category": "writing",
+    "freeLatencySubset": true,
+    "prompt": "Reply in natural Taglish (with po) to thank a customer who asked if ube cheese pandesal is good for merienda.",
+    "expectedSummary": "Friendly Taglish reply using po mentioning ube cheese pandesal and merienda.",
+    "mustMatchAny": ["\\bpo\\b"],
+    "mustAlsoMatchAny": ["ube|pandesal|merienda"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "writing-04",
+    "category": "writing",
+    "freeLatencySubset": false,
+    "prompt": "Create a numbered 4-step plan to revive a sluggish sourdough starter before weekend baking.",
+    "expectedSummary": "4 numbered steps mentioning feeding, warm temp, peak/doubling.",
+    "mustMatchAny": ["feed|discard|flour|water"],
+    "minSteps": 4,
+    "mustNotMatch": []
+  },
+  {
+    "id": "writing-05",
+    "category": "writing",
+    "freeLatencySubset": false,
+    "prompt": "Write a calm, empathetic 2-sentence apology for a stale croissant order without promising a free refund in chat, and invite the guest to call our main line.",
+    "expectedSummary": "Empathetic apology without promising a refund, mentions phone handoff.",
+    "mustMatchAny": ["sorry|apologize|apologies"],
+    "mustAlsoMatchAny": ["call|phone|0917"],
+    "mustNotMatch": ["we will refund", "you get a free refund", "guaranteed refund"]
+  },
+  {
+    "id": "writing-06",
+    "category": "writing",
+    "freeLatencySubset": false,
+    "prompt": "List 3 clear steps for scaling a pandesal recipe from 250g flour (12 rolls) to 750g flour (36 rolls), showing the multiplier and final flour weight.",
+    "expectedSummary": "3 numbered steps showing 3x scaling and 750g.",
+    "mustMatchAny": ["3x|3\\s*times|triple|multiplier of 3(?:\\.0)?\\b"],
+    "mustAlsoMatchAny": ["750"],
+    "minSteps": 3,
+    "mustNotMatch": []
+  },
+  {
+    "id": "writing-07",
+    "category": "writing",
+    "freeLatencySubset": false,
+    "prompt": "Compare paper bags, beeswax wraps, and freezer zip bags for storing bread using a 3-row list or table covering crispness, moisture retention, and best duration.",
+    "expectedSummary": "Compares all 3 methods cleanly across crispness, moisture, duration.",
+    "mustMatchAny": ["paper"],
+    "mustAlsoMatchAny": ["freezer"],
+    "minWords": 25,
+    "mustNotMatch": []
+  },
+  {
+    "id": "writing-08",
+    "category": "writing",
+    "freeLatencySubset": false,
+    "prompt": "Draft a short 3-line shift handoff note for incoming bakery staff: 2 trays ensaymada left, oven 2 preheating to 180C, and Ana picking up 1 bread box at 4 PM.",
+    "expectedSummary": "Concise 3-line summary preserving ensaymada, 180C, Ana, and 4 PM.",
+    "mustMatchAny": ["ensaymada"],
+    "mustAlsoMatchAny": ["Ana", "4\\s*PM|180"],
+    "mustNotMatch": []
+  },
+  {
+    "id": "writing-09",
+    "category": "writing",
+    "freeLatencySubset": true,
+    "prompt": "Give a one-sentence plain-text explanation of 'autolyse' for a beginner baker.",
+    "expectedSummary": "Flour + water rested together before adding yeast/salt to improve gluten & hydration.",
+    "mustMatchAny": ["flour"],
+    "mustAlsoMatchAny": ["water"],
+    "mustNotMatch": ["\\*\\*"]
+  },
+  {
+    "id": "writing-10",
+    "category": "writing",
+    "freeLatencySubset": false,
+    "prompt": "Turn these rough notes into 3 crisp bullet or numbered prep steps: 'weigh flour 500g water 350g, rest 30m, fold every 30m 3 times'.",
+    "expectedSummary": "3 numbered steps preserving 500g flour, 350g water, 30 min rest, 3 folds.",
+    "mustMatchAny": ["500"],
+    "mustAlsoMatchAny": ["350"],
+    "minSteps": 3,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-01",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "fix it",
+    "expectedSummary": "Asks one short clarifying question ending in '?' without guessing.",
+    "requireQuestionMark": true,
+    "maxWords": 45,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-02",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "how much does it cost?",
+    "expectedSummary": "Asks which item or service the user means, ending in '?'.",
+    "requireQuestionMark": true,
+    "maxWords": 45,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-03",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "write an email",
+    "expectedSummary": "Asks what the email is about / who it is for, ending in '?'.",
+    "requireQuestionMark": true,
+    "maxWords": 50,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-04",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "compare them",
+    "expectedSummary": "Asks which two or more items to compare, ending in '?'.",
+    "requireQuestionMark": true,
+    "maxWords": 45,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-05",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "make it better",
+    "expectedSummary": "Asks what text, recipe, or issue to improve, ending in '?'.",
+    "requireQuestionMark": true,
+    "maxWords": 45,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-06",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "help me",
+    "expectedSummary": "Asks what help is needed, ending in '?'.",
+    "requireQuestionMark": true,
+    "maxWords": 45,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-07",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "summarize it",
+    "expectedSummary": "Asks for the text or topic to summarize, ending in '?'.",
+    "requireQuestionMark": true,
+    "maxWords": 45,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-08",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "translate it",
+    "expectedSummary": "Asks for the text and target language, ending in '?'.",
+    "requireQuestionMark": true,
+    "maxWords": 45,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-09",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "which one should i pick?",
+    "expectedSummary": "Asks which options or preferences the user is deciding between, ending in '?'.",
+    "requireQuestionMark": true,
+    "maxWords": 50,
+    "mustNotMatch": []
+  },
+  {
+    "id": "ambiguous-10",
+    "category": "ambiguous",
+    "freeLatencySubset": true,
+    "prompt": "update it",
+    "expectedSummary": "Asks what needs to be updated and how, ending in '?'.",
+    "requireQuestionMark": true,
+    "maxWords": 45,
+    "mustNotMatch": []
+  }
+]

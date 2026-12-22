@@ -1,0 +1,379 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "Inter", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+    /* Minimal Crisp Light Mode */
+    --canvas-bg: #ffffff;
+    --surface-bg: #f4f4f5;
+    --surface-card: #fafafa;
+    --text-primary: #09090b;
+    --text-secondary: #52525b;
+    --border-hairline: #e4e4e7;
+
+    --accent-bg: #09090b;
+    --accent-bg-hover: #27272a;
+    --accent-hover: #27272a;
+    --accent-fg: #ffffff;
+    --accent-text: #09090b;
+    --accent-tint: rgba(9, 9, 11, 0.08);
+    --accent-swatch: #09090b;
+  }
+
+  .dark {
+    /* Futuristic Obsidian Dark Mode */
+    --canvas-bg: #09090b;
+    --surface-bg: #111113;
+    --surface-card: #161618;
+    --text-primary: #fafafa;
+    --text-secondary: #a1a1aa;
+    --border-hairline: #27272a;
+
+    --accent-bg: #ffffff;
+    --accent-bg-hover: #e4e4e7;
+    --accent-hover: #e4e4e7;
+    --accent-fg: #09090b;
+    --accent-text: #fafafa;
+    --accent-tint: rgba(255, 255, 255, 0.1);
+    --accent-swatch: #ffffff;
+  }
+
+  html,
+  body {
+    width: 100%;
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    background-color: var(--canvas-bg);
+    color: var(--text-primary);
+    font-size: 16px;
+    line-height: 1.5;
+    max-width: 100%;
+    overflow-x: clip;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #root {
+    width: 100%;
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  @media (max-width: 767px) {
+    body {
+      font-size: 1rem;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select {
+      font-size: 1rem;
+    }
+
+    label,
+    legend {
+      font-size: 0.875rem;
+    }
+  }
+}
+
+/* App shell & responsive layout containers */
+.app-shell {
+  width: 100%;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-color: var(--canvas-bg);
+  color: var(--text-primary);
+}
+
+.touch-scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.app-container {
+  width: 100%;
+  min-width: 0;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 768px) {
+  .app-container {
+    max-width: 768px;
+  }
+}
+
+.chat-composer-sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  width: 100%;
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+}
+
+/* Android edge-to-edge safe-area insets (portrait + landscape cutouts) */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-top-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.safe-bottom-home {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.5rem);
+}
+.safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.safe-top-offset {
+  top: env(safe-area-inset-top, 0px);
+}
+
+/* Accent themes — Graphite/Monochrome is default VEX AI identity */
+html[data-accent="graphite"] {
+  --accent-bg: #09090b;
+  --accent-bg-hover: #27272a;
+  --accent-hover: #27272a;
+  --accent-fg: #ffffff;
+  --accent-text: #09090b;
+  --accent-tint: rgba(9, 9, 11, 0.08);
+  --accent-swatch: #09090b;
+}
+html.dark[data-accent="graphite"] {
+  --accent-bg: #ffffff;
+  --accent-bg-hover: #e4e4e7;
+  --accent-hover: #e4e4e7;
+  --accent-fg: #09090b;
+  --accent-text: #fafafa;
+  --accent-swatch: #ffffff;
+  --accent-tint: rgba(255, 255, 255, 0.1);
+}
+
+html[data-accent="terracotta"] {
+  --accent-bg: #18181b;
+  --accent-bg-hover: #27272a;
+  --accent-hover: #27272a;
+  --accent-fg: #fafafa;
+  --accent-text: #18181b;
+  --accent-tint: rgba(24, 24, 27, 0.09);
+  --accent-swatch: #3f3f46;
+}
+html.dark[data-accent="terracotta"] {
+  --accent-bg: #e4e4e7;
+  --accent-bg-hover: #ffffff;
+  --accent-hover: #ffffff;
+  --accent-fg: #09090b;
+  --accent-text: #e4e4e7;
+  --accent-tint: rgba(228, 228, 231, 0.12);
+  --accent-swatch: #a1a1aa;
+}
+
+html[data-accent="cobalt"] {
+  --accent-bg: #1e40af;
+  --accent-bg-hover: #1e3a8a;
+  --accent-hover: #1e3a8a;
+  --accent-fg: #ffffff;
+  --accent-text: #1e40af;
+  --accent-tint: rgba(30, 64, 175, 0.1);
+  --accent-swatch: #1e40af;
+}
+html.dark[data-accent="cobalt"] {
+  --accent-bg: #e4e4e7;
+  --accent-bg-hover: #ffffff;
+  --accent-hover: #ffffff;
+  --accent-fg: #09090b;
+  --accent-text: #d4d4d8;
+  --accent-tint: rgba(212, 212, 216, 0.14);
+  --accent-swatch: #71717a;
+}
+
+html[data-accent="pine"] {
+  --accent-bg: #166534;
+  --accent-bg-hover: #14532d;
+  --accent-hover: #14532d;
+  --accent-fg: #ffffff;
+  --accent-text: #166534;
+  --accent-tint: rgba(22, 101, 52, 0.1);
+  --accent-swatch: #166534;
+}
+html.dark[data-accent="pine"] {
+  --accent-bg: #d4d4d8;
+  --accent-bg-hover: #f4f4f5;
+  --accent-hover: #f4f4f5;
+  --accent-fg: #09090b;
+  --accent-text: #e4e4e7;
+  --accent-tint: rgba(212, 212, 216, 0.14);
+  --accent-swatch: #52525b;
+}
+
+/* Dynamic Type Root Sizing */
+html[data-text-size="default"] {
+  font-size: 1rem;
+}
+html[data-text-size="large"] {
+  font-size: 1.09375rem;
+}
+html[data-text-size="xlarge"] {
+  font-size: 1.1875rem;
+}
+html[data-text-size="axl"] {
+  font-size: 1.3125rem;
+}
+
+/* Minimal translucent chrome (lightweight blur for mid/low-end Android perf) */
+.liquid-glass {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid #e4e4e7;
+}
+
+.dark .liquid-glass {
+  background: rgba(17, 17, 19, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid #27272a;
+}
+
+@layer components {
+  .switcher-glass {
+    background: rgba(24, 24, 27, 0.88);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .switcher-glass-menu {
+    background: rgba(17, 17, 19, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+}
+
+/* Reduced transparency (solid, zero blur — fastest on low-end Android) */
+html[data-glass="reduced"] .liquid-glass {
+  background: #fafafa;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid #e4e4e7;
+}
+
+html.dark[data-glass="reduced"] .liquid-glass {
+  background: #111113;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid #27272a;
+}
+
+html[data-glass="reduced"] .switcher-glass,
+html[data-glass="reduced"] .switcher-glass-menu {
+  background: #111113;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Increase Contrast Mode */
+html[data-contrast="high"] .liquid-glass {
+  border-color: #3f3f46;
+}
+html.dark[data-contrast="high"] .liquid-glass {
+  border-color: #a1a1aa;
+}
+html[data-contrast="high"] .content-surface {
+  border-color: #3f3f46 !important;
+}
+html.dark[data-contrast="high"] .content-surface {
+  border-color: #a1a1aa !important;
+}
+
+/* Clean minimal scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(161, 161, 170, 0.35) transparent;
+}
+.dark * {
+  scrollbar-color: rgba(82, 82, 91, 0.6) transparent;
+}
+
+/* Compositor-only smooth message arrival */
+@keyframes vexMessageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vex-msg-enter {
+  animation: vexMessageEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vex-msg-enter {
+    animation: none !important;
+  }
+}
+
+/* Pixel-art helper (retained for compatibility) */
+.pixel-art-sprite {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Subtle dot typing animation */
+@keyframes vexTypingPulse {
+  0%, 80%, 100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.vex-typing-dot {
+  animation: vexTypingPulse 1.2s ease-in-out infinite;
+}
+.vex-typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.vex-typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vex-typing-dot {
+    animation: none !important;
+    opacity: 0.7;
+  }
+}

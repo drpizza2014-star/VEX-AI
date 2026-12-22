@@ -1,0 +1,144 @@
+name: Build VEX AI Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: 'Force APK rebuild'
+        required: false
+        default: 'true'
+        type: string
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 21 (required by Capacitor 8)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund || npm install --no-audit --no-fund --legacy-peer-deps
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
+
+      - name: Build web app
+        env:
+          NODE_ENV: production
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Setup Android SDK 36 & make Gradle wrapper executable
+        shell: bash
+        run: |
+          chmod +x android/gradlew
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "${SDKMANAGER}" ]; then
+            yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
+            "${SDKMANAGER}" --install "platforms;android-36" "build-tools;36.0.0" > /dev/null 2>&1 || true
+          fi
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK (when secrets are set) or installable debug APK
+        id: build
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CRUST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CRUST_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          CRUST_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p out
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${CRUST_KEYSTORE_PASSWORD}" ]]; then
+            echo "Building release-signed VEX AI APK..."
+            printf '%s' "${ANDROID_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 -d > /tmp/vex-ai-release.jks
+            export CRUST_KEYSTORE_PATH="/tmp/vex-ai-release.jks"
+            export CRUST_KEY_ALIAS="${CRUST_KEY_ALIAS:-vexai}"
+            export CRUST_KEY_PASSWORD="${CRUST_KEY_PASSWORD:-$CRUST_KEYSTORE_PASSWORD}"
+            (cd android && ./gradlew assembleRelease --no-daemon --stacktrace)
+            cp android/app/build/outputs/apk/release/app-release.apk out/vex-ai.apk
+            APK_TYPE="release"
+          else
+            echo "No release keystore secrets set — building installable debug-signed VEX AI APK..."
+            (cd android && ./gradlew assembleDebug --no-daemon --stacktrace)
+            cp android/app/build/outputs/apk/debug/app-debug.apk out/vex-ai.apk
+            APK_TYPE="debug"
+          fi
+          echo "apk_type=${APK_TYPE}" >> "$GITHUB_OUTPUT"
+          sha256sum out/vex-ai.apk > out/vex-ai.apk.sha256
+          APK_SIZE="$(du -h out/vex-ai.apk | cut -f1)"
+          APK_SHA="$(cut -d' ' -f1 out/vex-ai.apk.sha256)"
+          {
+            echo "### VEX AI Android APK Build Ready"
+            echo "- **Type:** \`${APK_TYPE}\`"
+            echo "- **File:** \`vex-ai.apk\` (${APK_SIZE})"
+            echo "- **SHA-256:** \`${APK_SHA}\`"
+            echo "- **Direct APK Download (no ZIP):** https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/vex-ai.apk"
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -lh out/vex-ai.apk
+
+      - name: Verify APK signature, alignment, and package metadata
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT_DIR="$(ls -d "${SDK_ROOT}"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
+          test -s out/vex-ai.apk
+          APK_BYTES="$(stat -c%s out/vex-ai.apk)"
+          if [ "${APK_BYTES}" -lt 100000 ]; then
+            echo "ERROR: out/vex-ai.apk is too small (${APK_BYTES} bytes) — refusing to publish invalid APK."
+            exit 1
+          fi
+          unzip -tq out/vex-ai.apk
+          if [ -x "${BT_DIR}/zipalign" ]; then
+            "${BT_DIR}/zipalign" -c 4 out/vex-ai.apk
+          fi
+          if [ -x "${BT_DIR}/apksigner" ]; then
+            "${BT_DIR}/apksigner" verify --verbose out/vex-ai.apk
+          fi
+          if [ -x "${BT_DIR}/aapt" ]; then
+            "${BT_DIR}/aapt" dump badging out/vex-ai.apk | head -n 5
+          fi
+
+      - name: Publish direct vex-ai.apk to GitHub Releases (no ZIP)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/v') && format('VEX AI {0}', github.ref_name) || 'VEX AI (Latest APK)' }}
+          body: |
+            Direct Android APK download — no ZIP extraction required.
+
+            Tap **`vex-ai.apk`** below to download and install on Android 8.0+.
+            *(If you previously installed an older test build, uninstall it first before installing this one.)*
+          files: |
+            out/vex-ai.apk
+          make_latest: "true"
+          generate_release_notes: ${{ startsWith(github.ref, 'refs/tags/v') }}

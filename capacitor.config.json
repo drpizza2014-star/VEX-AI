@@ -1,0 +1,26 @@
+{
+  "appId": "com.archivepro.vexai",
+  "appName": "Vex AI",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "ais-pre-3vrwvrci5hduwqeehxrajr-288646127473.asia-northeast1.run.app"
+    ]
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "launchAutoHide": true,
+      "splashFullScreen": true,
+      "splashImmersive": true,
+      "backgroundColor": "#09090B",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "backgroundColor": "#09090B",
+      "style": "LIGHT"
+    }
+  }
+}

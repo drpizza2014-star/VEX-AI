@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Vex AI</string>
+    <string name="title_activity_main">Vex AI</string>
+    <string name="package_name">com.archivepro.vexai</string>
+    <string name="custom_url_scheme">com.archivepro.vexai</string>
+</resources>

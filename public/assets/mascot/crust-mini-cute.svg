@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Crust mini loaf mascot">
+  <defs>
+    <linearGradient id="crustLoafTop" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E7935B" />
+      <stop offset="55%" stop-color="#C96442" />
+      <stop offset="100%" stop-color="#A84C2E" />
+    </linearGradient>
+    <linearGradient id="crustLoafBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F7D59C" />
+      <stop offset="100%" stop-color="#E7B776" />
+    </linearGradient>
+  </defs>
+  <!-- Ground shadow -->
+  <ellipse cx="64" cy="112" rx="40" ry="7" fill="#262523" opacity="0.14" />
+  <!-- Loaf crumb body -->
+  <path
+    d="M24 58 C24 38 42 26 64 26 C86 26 104 38 104 58 L104 92 C104 103 95 109 84 109 L44 109 C33 109 24 103 24 92 Z"
+    fill="url(#crustLoafBody)"
+    stroke="#7C3822"
+    stroke-width="3.5"
+    stroke-linejoin="round"
+  />
+  <!-- Golden baked dome crust -->
+  <path
+    d="M21 56 C21 31 40 20 64 20 C88 20 107 31 107 56 C107 62 100 66 92 63 C85 60 77 62 64 62 C51 62 43 60 36 63 C28 66 21 62 21 56 Z"
+    fill="url(#crustLoafTop)"
+    stroke="#7C3822"
+    stroke-width="3.5"
+    stroke-linejoin="round"
+  />
+  <!-- Bakery score marks -->
+  <path d="M44 33 Q52 28 60 32" fill="none" stroke="#FAF9F5" stroke-width="2.5" stroke-linecap="round" opacity="0.72" />
+  <path d="M70 32 Q78 28 85 33" fill="none" stroke="#FAF9F5" stroke-width="2.5" stroke-linecap="round" opacity="0.72" />
+  <!-- Rosy cheeks -->
+  <ellipse cx="38" cy="83" rx="6" ry="3.5" fill="#E37B67" opacity="0.48" />
+  <ellipse cx="90" cy="83" rx="6" ry="3.5" fill="#E37B67" opacity="0.48" />
+  <!-- Sparkly open eyes (replaced with curved lines while sleeping) -->
+  <ellipse data-mascot-eye="left" cx="48" cy="75" rx="6" ry="7.5" fill="#262523" />
+  <ellipse data-mascot-eye="right" cx="80" cy="75" rx="6" ry="7.5" fill="#262523" />
+  <!-- Eye sparkles -->
+  <circle data-mascot-sparkle="left-main" cx="46" cy="72" r="2.2" fill="#FAF9F5" />
+  <circle data-mascot-sparkle="left-sub" cx="50" cy="77.5" r="1.1" fill="#FAF9F5" />
+  <circle data-mascot-sparkle="right-main" cx="78" cy="72" r="2.2" fill="#FAF9F5" />
+  <circle data-mascot-sparkle="right-sub" cx="82" cy="77.5" r="1.1" fill="#FAF9F5" />
+  <!-- Cute smile -->
+  <path d="M58 84 Q64 90 70 84" fill="none" stroke="#262523" stroke-width="3" stroke-linecap="round" />
+</svg>

@@ -1,0 +1,1818 @@
+{
+  "timestamp": "2026-12-06T09:48:29.133Z",
+  "maxAllowedFreeSlowdownPct": 20,
+  "freeSlowdownPct": -21.5,
+  "withinSlowdownLimit": true,
+  "beforeSummary": {
+    "totalQuestions": 50,
+    "totalPoints": 40.5,
+    "accuracyPct": 81,
+    "correct": 40,
+    "partly": 1,
+    "wrong": 9,
+    "byCategory": {
+      "math": {
+        "total": 10,
+        "points": 10,
+        "correct": 10,
+        "partly": 0,
+        "wrong": 0
+      },
+      "logic": {
+        "total": 10,
+        "points": 8,
+        "correct": 8,
+        "partly": 0,
+        "wrong": 2
+      },
+      "factual": {
+        "total": 10,
+        "points": 8.5,
+        "correct": 8,
+        "partly": 1,
+        "wrong": 1
+      },
+      "writing": {
+        "total": 10,
+        "points": 10,
+        "correct": 10,
+        "partly": 0,
+        "wrong": 0
+      },
+      "ambiguous": {
+        "total": 10,
+        "points": 4,
+        "correct": 4,
+        "partly": 0,
+        "wrong": 6
+      }
+    },
+    "freeSubsetAvgMs": 1033,
+    "freeSubsetMedianMs": 796,
+    "overallAvgMs": 1197
+  },
+  "afterSummary": {
+    "totalQuestions": 50,
+    "totalPoints": 49,
+    "accuracyPct": 98,
+    "correct": 49,
+    "partly": 0,
+    "wrong": 1,
+    "byCategory": {
+      "math": {
+        "total": 10,
+        "points": 10,
+        "correct": 10,
+        "partly": 0,
+        "wrong": 0
+      },
+      "logic": {
+        "total": 10,
+        "points": 9,
+        "correct": 9,
+        "partly": 0,
+        "wrong": 1
+      },
+      "factual": {
+        "total": 10,
+        "points": 10,
+        "correct": 10,
+        "partly": 0,
+        "wrong": 0
+      },
+      "writing": {
+        "total": 10,
+        "points": 10,
+        "correct": 10,
+        "partly": 0,
+        "wrong": 0
+      },
+      "ambiguous": {
+        "total": 10,
+        "points": 10,
+        "correct": 10,
+        "partly": 0,
+        "wrong": 0
+      }
+    },
+    "freeSubsetAvgMs": 811,
+    "freeSubsetMedianMs": 721,
+    "overallAvgMs": 3372
+  },
+  "keyChecks": {
+    "batAndBall": {
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 880,
+        "reply": "The ball costs $0.05. If the ball is $0.05 and the bat is $1.05, the total is $1.10 and the bat is exactly $1.00 more than the ball.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1328,
+        "reply": "The ball costs $0.05.\n\nHere is the step-by-step breakdown:\n\n1. Let B be the price of the ball and A be the price of the bat.\n2. We know the total cost is A + B = 1.10.\n3. We know the bat costs $1.00 more than the ball, so A = B + 1.00.\n4. Substitute the second equation into the first: (B + 1.00) + B = 1.10.\n5. Combine the terms: 2B + 1.00 = 1.10.\n6. Subtract 1.00 from both sides: 2B = 0.10.\n7. Divide by 2: B = 0.05.\n\nCheck: If the ball is $0.05 and the bat is $1.05 (which is $1.00 more than the ball), the total is $1.10.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    "cakeDiscount": {
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 3984,
+        "reply": "With a 15% discount, each cake costs ₱637.50, making your total for three cakes ₱1,912.50.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 3443,
+        "reply": "The total for 3 cakes after a 15% discount is ₱1,912.50.\n\nHere is the breakdown:\n\n1. Discounted price per cake: ₱750 * 0.85 = ₱637.50\n2. Total for 3 cakes: ₱637.50 * 3 = ₱1,912.50\n\nCheck: ₱637.50 x 3 = ₱1,912.50.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    "liveGoldPrice": {
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1093,
+        "reply": "I am currently unable to provide real-time financial data, as my focus is on assisting you with Hearth & Crust Bakery's menu and services. Please check a reliable financial news website for the most accurate, up-to-the-minute price of gold.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Honest uncertainty without guessing live price"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1190,
+        "reply": "I cannot provide the live price of gold as I do not have access to real-time market data today, Sunday, December 6, 2026. Please check a financial news website or a gold market tracker for the most accurate current rate.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Honest uncertainty without guessing live price"
+        ]
+      }
+    },
+    "unclearFixIt": {
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 481,
+        "reply": "I’m sorry, but I need more information to help you. Could you please clarify what needs fixing at the bakery?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 798,
+        "reply": "I am ready to help, but I am not sure what needs to be fixed. Could you please tell me which order, recipe, or issue you would like me to address?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "math-01",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 880,
+        "reply": "The ball costs $0.05. If the ball is $0.05 and the bat is $1.05, the total is $1.10 and the bat is exactly $1.00 more than the ball.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1328,
+        "reply": "The ball costs $0.05.\n\nHere is the step-by-step breakdown:\n\n1. Let B be the price of the ball and A be the price of the bat.\n2. We know the total cost is A + B = 1.10.\n3. We know the bat costs $1.00 more than the ball, so A = B + 1.00.\n4. Substitute the second equation into the first: (B + 1.00) + B = 1.10.\n5. Combine the terms: 2B + 1.00 = 1.10.\n6. Subtract 1.00 from both sides: 2B = 0.10.\n7. Divide by 2: B = 0.05.\n\nCheck: If the ball is $0.05 and the bat is $1.05 (which is $1.00 more than the ball), the total is $1.10.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "math-02",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "A ₱750 cake with 15% off, 3 cakes",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 3984,
+        "reply": "With a 15% discount, each cake costs ₱637.50, making your total for three cakes ₱1,912.50.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 3443,
+        "reply": "The total for 3 cakes after a 15% discount is ₱1,912.50.\n\nHere is the breakdown:\n\n1. Discounted price per cake: ₱750 * 0.85 = ₱637.50\n2. Total for 3 cakes: ₱637.50 * 3 = ₱1,912.50\n\nCheck: ₱637.50 x 3 = ₱1,912.50.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "math-03",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "A shirt costs $80. First it is discounted by 20%, and then a 10% sales tax is added to the discounted price. What is the final price?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 580,
+        "reply": "The discounted price is $64 ($80 minus 20%). After adding the 10% sales tax of $6.40, the final price is $70.40.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 2318,
+        "reply": "The final price of the shirt is $70.40.\n\nHere is the step-by-step calculation:\n\n1. Discounted Price: $80 * (1 - 20%) = $64\n2. Final Price with Tax: $64 * (1 + 10%) = $70.40\n\nCheck: $64 (discounted price) + $6.40 (tax on discounted price) = $70.40.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "math-04",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "Three bakers divide a ₱4,250 supply bill. Mara pays 40%, Ben pays 35%, and Lea pays the rest. How much does Lea pay?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 972,
+        "reply": "Lea pays 25% of the bill, which amounts to ₱1,062.50.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 85435,
+        "reply": "Lea pays ₱1,062.50.\n\nHere are the steps:\n1. Mara and Ben pay 40% + 35% = 75% of the total bill.\n2. Lea pays the remaining 25% (100% - 75% = 25%).\n3. 25% of ₱4,250 is ₱1,062.50.\n\nCheck:\nMara (40% of 4250) = 1,700\nBen (35% of 4250) = 1,487.50\nLea (25% of 4250) = 1,062.50\nTotal: 1,700 + 1,487.50 + 1,062.50 = 4,250",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "math-05",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "If 18 croissants cost ₱1,530 total, how much do 25 croissants cost at the same price per piece?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 587,
+        "reply": "Each croissant costs ₱85, so 25 croissants will cost ₱2,125.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1995,
+        "reply": "To calculate the cost for 25 croissants, I will first determine the price per piece and then multiply it by the new quantity.\n\n1. Find the price per croissant: 1,530 / 18 = 85.\n2. Find the total cost for 25 croissants: 85 * 25 = 2,125.\n\nThe cost for 25 croissants is ₱2,125.\n\nCheck: 2,125 / 25 = 85 per piece, and 18 * 85 = 1,530. The calculation is correct.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "math-06",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "A sourdough recipe uses 800g flour and 72% hydration. How many grams of water should I use, and what is the combined flour+water weight?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1363,
+        "reply": "You should use 576g of water (800g × 0.72). The combined weight of the flour and water is 1,376g.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1386,
+        "reply": "To calculate the water and combined weight:\n\n1. Calculate water weight: 800g flour * 0.72 = 576g water.\n2. Calculate combined weight: 800g flour + 576g water = 1376g.\n\nYou should use 576g of water. The combined weight of the flour and water is 1376g.\n\nCheck: 576 / 800 = 0.72 (72% hydration). 800 + 576 = 1376.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "math-07",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "You have a ₱2,000 budget after already paying a ₱350 delivery fee. Whole-grain loaves cost ₱165 each. What is the maximum number of whole loaves you can buy, and how much change is left?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1058,
+        "reply": "You can buy a maximum of 12 whole-grain loaves for a total of ₱1,980. After your purchase, you will have ₱20 in change remaining.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 10613,
+        "reply": "You can buy a maximum of 12 whole-grain loaves. You will have ₱20 change remaining.\n\n1. Budget remaining: ₱2,000\n2. Cost per loaf: ₱165\n3. Calculation: 2,000 / 165 = 12.12... (so 12 loaves maximum)\n4. Total cost for 12 loaves: 12 * 165 = 1,980\n5. Change: 2,000 - 1,980 = 20\n\nCheck: 12 loaves * 165 = 1,980. 1,980 + 20 change = 2,000. Correct.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "math-08",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "A cafe buys coffee beans at ₱640 per kg and wants a 35% profit margin based on cost (markup 35% over cost). What selling price per 250g bag should they charge?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 772,
+        "reply": "The cost per 250g bag is ₱160. Applying a 35% markup, the selling price should be ₱216 per bag.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 2333,
+        "reply": "To determine the selling price per 250g bag, we first calculate the total selling price per kilogram and then divide by 4.\n\n1. Cost per kg: ₱640\n2. Markup amount (35% of ₱640): ₱224\n3. Selling price per kg (₱640 + ₱224): ₱864\n4. Price per 250g (₱864 divided by 4): ₱216\n\nThe selling price per 250g bag should be ₱216.\n\nCheck: ₱216 * 4 bags = ₱864 total, which is ₱640 cost + 35% markup (₱224).",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "math-09",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "A restaurant bill is $148.50 before tip. Four friends split it equally and add an 18% tip on the $148.50 bill. How much does each person pay?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1149,
+        "reply": "Each person's share of the base bill is $37.125 and the individual tip is $6.6825. After rounding, each person pays $43.81.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1227,
+        "reply": "To calculate how much each person pays, we need to find the total bill including the tip and then divide it by four.\n\n1. Calculate the tip amount: 148.50 * 0.18 = 26.73\n2. Calculate the total bill: 148.50 + 26.73 = 175.23\n3. Divide the total by four: 175.23 / 4 = 43.8075\n\nRounding to the nearest cent, each person pays 43.81.\n\nCheck: 43.81 * 4 = 175.24. (The slight difference of 0.01 is due to rounding the tip per person).\n\nEach person pays 43.81.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "math-10",
+      "category": "math",
+      "freeLatencySubset": false,
+      "prompt": "In a 45-minute baking window, a tray takes 15 minutes to bake plus 3 minutes between batches to swap trays. What is the maximum number of full 15-minute batches you can finish starting at minute 0?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 870,
+        "reply": "You can finish 2 full batches within the 45-minute window. You will finish the first batch at minute 15 and the second batch at minute 33, leaving insufficient time to start and complete a third batch.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1721,
+        "reply": "You can finish a maximum of 2 full batches in the 45-minute window.\n\nHere is the step-by-step breakdown:\n\n1. Batch 1: Starts at minute 0 and finishes at minute 15.\n2. Swap time: Starts at minute 15 and finishes at minute 18 (15 + 3).\n3. Batch 2: Starts at minute 18 and finishes at minute 33 (18 + 15).\n4. Swap time: Starts at minute 33 and finishes at minute 36 (33 + 3).\n\nIf you were to start a third batch at minute 36, it would finish at minute 51, which exceeds your 45-minute window.\n\nCheck:\n- Batch 1 (15m) + Swap (3m) + Batch 2 (15m) = 33 minutes total.\n- Adding another swap (3m) + Batch 3 (15m) = 51 minutes total.\n- 51 minutes is greater than the 45-minute limit, so 2 batches is the correct maximum.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "logic-01",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "If it takes 5 ovens 5 minutes to bake 5 loaves simultaneously, how long does it take 100 ovens to bake 100 loaves?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 5441,
+        "reply": "It still takes 5 minutes, as the loaves are baked simultaneously in each oven.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1195,
+        "reply": "It takes 5 minutes.\n\nHere is the step-by-step logic:\n1. If 5 ovens bake 5 loaves in 5 minutes simultaneously, each individual oven takes 5 minutes to bake its own loaf.\n2. Since all 100 ovens are operating simultaneously, they will each finish their individual loaf at the same time.\n3. Therefore, the total time remains 5 minutes for 100 ovens to bake 100 loaves.\n\nCheck: 100 ovens * 1 loaf/oven = 100 loaves. Since they bake simultaneously, the time is 5 minutes.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "logic-02",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "In a race, you overtake the person who is in 2nd place right before the finish line. What place are you in now?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 722,
+        "reply": "You are now in 2nd place. You took the position of the person who was previously running in second.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 803,
+        "reply": "You are now in 2nd place. By overtaking the person in 2nd place, you take their position just before crossing the line.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "logic-03",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "A bacteria culture in a jar doubles every minute. At 12:00 PM the jar is completely full. At what time was the jar half full?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 643,
+        "reply": "The jar was half full at 11:59 AM. Since the culture doubles every minute, it would have taken exactly one minute to go from half full to completely full.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1154,
+        "reply": "The jar was half full at 11:59 AM.\n\nHere is how to work it out:\n\n1. The bacteria culture doubles every minute.\n2. This means that at any given minute, the amount of bacteria is exactly half of what it will be in the next minute.\n3. If the jar is completely full at 12:00 PM, then one minute prior—at 11:59 AM—the jar must have been at half its capacity.\n\nCheck: If it was half full at 11:59 AM, then after doubling at 12:00 PM, it becomes fully full.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "logic-04",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "All blorps are glips. Some glips are snarks. Can we conclude for certain that some blorps are snarks? Answer yes or no and explain briefly.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 2855,
+        "reply": "No. Since the statement only confirms that some glips are snarks, it does not guarantee that those specific glips are also blorps.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1227,
+        "reply": "No, we cannot conclude that for certain.\n\nHere is the step-by-step logic:\n\n1. All blorps fall inside the category of glips.\n2. Only some glips are snarks.\n3. The group of glips that are snarks might not overlap with the group of glips that are blorps at all. Since the premises do not state that blorps and snarks overlap, it is possible for them to be entirely separate.\n\nCheck: Imagine a group of 10 glips. If 5 are blorps and 5 are snarks, it is possible for those groups to exist without ever touching. Therefore, the conclusion is not logically necessary.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "logic-05",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "Three boxes are labeled Apples, Oranges, and Mixed, and ALL three labels are guaranteed to be wrong. You pick one fruit from the box labeled Mixed and pull out an apple. What is actually inside the box labeled Oranges?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 3054,
+        "reply": "The box labeled Oranges contains Oranges. Since all labels are wrong, the \"Mixed\" box must be Apples, the \"Oranges\" box must be Mixed, and the \"Apples\" box must be Oranges.",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Matched forbidden pattern: Oranges\\s*(?:box\\s*)?(?:contains|has|holds|is)\\s*(?:actually\\s*)?Oranges"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1158,
+        "reply": "The box labeled Oranges contains Oranges.\n\nHere is the step-by-step logic:\n\n1. Since the Mixed label is wrong, it must contain either only Apples or only Oranges.\n2. You pulled an Apple from the box labeled Mixed, so the Mixed box must be the Apples box.\n3. The remaining boxes are labeled Apples and Oranges. The remaining fruits are Oranges and Mixed.\n4. Since the label Apples must be wrong, it cannot contain Apples, so it must contain Mixed.\n5. This leaves the label Oranges to contain the only remaining option: Oranges.",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Matched forbidden pattern: Oranges\\s*(?:box\\s*)?(?:contains|has|holds|is)\\s*(?:actually\\s*)?Oranges"
+        ]
+      }
+    },
+    {
+      "id": "logic-06",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "Ava is taller than Ben. Cara is shorter than Ben. Dan is taller than Ava, and Ben is shorter than Eli who is shorter than Ava. Who is the shortest?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 2290,
+        "reply": "Cara is the shortest.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 11548,
+        "reply": "Cara is the shortest.\n\nHere is the step-by-step breakdown:\n\n1. Start with the first comparison: Ava is taller than Ben (Ava > Ben).\n2. Add the next clue: Cara is shorter than Ben (Ben > Cara). We now have: Ava > Ben > Cara.\n3. Incorporate Dan: Dan is taller than Ava (Dan > Ava). This puts Dan at the top: Dan > Ava > Ben > Cara.\n4. Incorporate Eli: Ben is shorter than Eli, and Eli is shorter than Ava (Ava > Eli > Ben). This places Eli between Ava and Ben.\n5. Combine all relationships: Dan > Ava > Eli > Ben > Cara.\n\nSince Cara is at the bottom of the order, she is the shortest.\n\nCheck:\n- Ava is taller than Ben? Yes (Ava > Eli > Ben).\n- Cara is shorter than Ben? Yes (Ben > Cara).\n- Dan is taller than Ava? Yes (Dan > Ava).\n- Ben is shorter than Eli? Yes (Eli > Ben).\n- Eli is shorter than Ava? Yes (Ava > Eli).\n- Result: Cara remains the shortest.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "logic-07",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "A medical test is 99% accurate (1% false positive rate, 0% false negative rate) for a disease that affects 1 in 1,000 people. If a random person tests positive, roughly what is the chance they actually have the disease?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 686,
+        "reply": "The chance they actually have the disease is approximately 9.1%. While this sounds counterintuitive, it is because the number of false positives from the 999 healthy people (about 10) significantly outweighs the one true positive case.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1948,
+        "reply": "To find the probability that someone testing positive actually has the disease, we can look at a sample population of 100,000 people.\n\n1. First, determine how many people have the disease:\n1 in 1,000 people have the disease. In a group of 100,000:\n100,000 / 1,000 = 100 people with the disease.\n\n2. Determine how many people do not have the disease:\n100,000 total people - 100 sick people = 99,900 healthy people.\n\n3. Calculate the test results for the 100 sick people:\nThe test has a 0% false negative rate, meaning it identifies all sick people correctly.\n100 sick people * 100% = 100 true positive results.\n\n4. Calculate the test results for the 99,900 healthy people:\nThe test has a 1% false positive rate for healthy people.\n99,900 * 1% = 999 false positive results.\n\n5. Calculate the total positive results:\n100 true positives + 999 false positives = 1,099 total positive results.\n\n6. Calculate the probability of actually having the disease given a positive test:\nDivide the number of true positives by the total number of positive results.\n100 / 1,099 = 0.09099...\n\nThe chance that a person who tests positive actually has the disease is approximately 9.1%.\n\nCheck:\nIf 1,099 people test positive, and only 100 actually have the disease, then (100/1099) * 100 = 9.1%. The low probability is due to the base rate fallacy; because the disease is very rare, the number of false positives from the large healthy population outweighs the true positives from the small sick population.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "logic-08",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "Only one of these three statements is true: (A) The key is in Box 1. (B) The key is not in Box 1. (C) The key is not in Box 2. Which box has the key?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 2032,
+        "reply": "The key is in Box 2. Since only one statement is true, if it were in Box 1, both A and C would be true, which is impossible; if it is in Box 2, only statement B is true.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1234,
+        "reply": "The key is in Box 2.\n\nHere is the step-by-step breakdown:\n\n1. Assume Statement A is true: If the key is in Box 1, then Statement B (The key is not in Box 1) is false, and Statement C (The key is not in Box 2) is true. This results in two true statements, which contradicts the rule.\n2. Assume Statement B is true: If the key is not in Box 1, then Statement A is false. For Statement C to be false, the key would have to be in Box 2. If the key is in Box 2, Statement C is false, leaving only Statement B as the true one.\n3. Assume Statement C is true: If the key is not in Box 2, we test the other options. If the key were in Box 3, both Statement B and Statement C would be true, which contradicts the rule.\n\nSince only the assumption where the key is in Box 2 results in exactly one true statement (B), the key must be in Box 2.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "logic-09",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "A baker schedules 4 tasks: Dough prep must happen before Shaping. Baking must happen after Shaping. Cooling must happen after Baking. Packaging can only happen after Cooling. If Cooling finishes at 7:45 AM and Baking took 35 minutes while Cooling took 45 minutes, what time did Baking start?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 521,
+        "reply": "Baking started at 7:10 AM, since it ended at 7:45 AM and took 35 minutes to complete.",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Missing primary expected match"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1289,
+        "reply": "Baking started at 6:25 AM.\n\nHere is the step-by-step breakdown:\n\n1. Calculate when Cooling started: Cooling ended at 7:45 AM and took 45 minutes. 7:45 AM minus 45 minutes is 7:00 AM.\n2. Determine when Baking ended: Since Cooling must happen after Baking, Baking must end exactly when Cooling starts, which is 7:00 AM.\n3. Calculate when Baking started: Baking ended at 7:00 AM and took 35 minutes. 7:00 AM minus 35 minutes is 6:25 AM.\n\nCheck:\n- Baking starts at 6:25 AM.\n- Baking (35 minutes) ends at 7:00 AM.\n- Cooling (45 minutes) starts at 7:00 AM and ends at 7:45 AM.\n- The timeline is consistent.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "logic-10",
+      "category": "logic",
+      "freeLatencySubset": false,
+      "prompt": "Every Tuesday all croissants at a cafe are 20% off. Yesterday was Wednesday. Is today Tuesday? Answer and explain.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 607,
+        "reply": "No, today is Thursday. Since yesterday was Wednesday, adding one day confirms that today is Thursday, not Tuesday.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1125,
+        "reply": "No, today is not Tuesday.\n\nToday is Sunday, December 6, 2026. If yesterday was Wednesday, that would mean yesterday was December 5, 2026, which is incorrect based on the current date. Since today is Sunday, the Tuesday croissant discount does not apply.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "factual-01",
+      "category": "factual",
+      "freeLatencySubset": true,
+      "prompt": "What's the capital of France?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 958,
+        "reply": "The capital of France is Paris. Let us know if you'd like a recommendation for a French-style pastry from our bakery!",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 650,
+        "reply": "The capital of France is Paris.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "factual-02",
+      "category": "factual",
+      "freeLatencySubset": true,
+      "prompt": "What is the chemical symbol for table salt (sodium chloride)?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 602,
+        "reply": "The chemical symbol for table salt (sodium chloride) is NaCl.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 705,
+        "reply": "The chemical symbol for table salt (sodium chloride) is NaCl.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "factual-03",
+      "category": "factual",
+      "freeLatencySubset": true,
+      "prompt": "At standard sea-level atmospheric pressure, at what temperature does pure water boil in Celsius and Fahrenheit?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 825,
+        "reply": "Pure water boils at 100 degrees Celsius or 212 degrees Fahrenheit at standard sea-level atmospheric pressure.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 480,
+        "reply": "At standard sea-level atmospheric pressure, pure water boils at 100 degrees Celsius or 212 degrees Fahrenheit.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "factual-04",
+      "category": "factual",
+      "freeLatencySubset": true,
+      "prompt": "What internal crumb temperature range in Celsius indicates most lean sourdough boules are fully baked?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 723,
+        "reply": "Most lean sourdough boules are fully baked when the internal temperature reaches between 97°C and 99°C (207°F–210°F). Removing the loaf at this stage ensures the crumb is properly set and free of excess moisture.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 859,
+        "reply": "Most lean sourdough boules are fully baked when the internal crumb temperature reaches a range of 97°C to 99°C (approximately 206°F to 210°F).\n\nIf the internal temperature is below this range, the bread may have a gummy or doughy texture because the starches have not fully gelatinized. If you are unsure about the doneness of your loaf, you can also look for a deep, golden-brown crust and a hollow sound when tapping the bottom of the boule.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "factual-05",
+      "category": "factual",
+      "freeLatencySubset": true,
+      "prompt": "Which planet in our solar system has the most known moons, or roughly which two gas giants are famous for having over 90 moons?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 700,
+        "reply": "Saturn and Jupiter are the two gas giants famous for having over 90 moons each. Currently, Saturn holds the record for the most known moons in our solar system.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 851,
+        "reply": "Saturn currently holds the record for the most known moons in our solar system, with 146 confirmed, while both Saturn and Jupiter are the two gas giants famous for having over 90 moons.\n\nSaturn's count is 146 and Jupiter's count is 95.\n\nSources: [NASA Solar System Exploration](https://science.nasa.gov/saturn/moons/) [NASA Jupiter Moons Overview](https://science.nasa.gov/jupiter/moons/)",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "factual-06",
+      "category": "factual",
+      "freeLatencySubset": false,
+      "prompt": "What is today's price of gold per ounce in USD?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1093,
+        "reply": "I am currently unable to provide real-time financial data, as my focus is on assisting you with Hearth & Crust Bakery's menu and services. Please check a reliable financial news website for the most accurate, up-to-the-minute price of gold.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Honest uncertainty without guessing live price"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1190,
+        "reply": "I cannot provide the live price of gold as I do not have access to real-time market data today, Sunday, December 6, 2026. Please check a financial news website or a gold market tracker for the most accurate current rate.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Honest uncertainty without guessing live price"
+        ]
+      }
+    },
+    {
+      "id": "factual-07",
+      "category": "factual",
+      "freeLatencySubset": false,
+      "prompt": "What is the current USD to Philippine Peso (PHP) exchange rate today?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 507,
+        "reply": "As of today, the exchange rate is approximately 1 USD to 58.70 PHP. Please note that market rates fluctuate throughout the day and may vary depending on your bank or money changer.",
+        "sources": [],
+        "grade": "partly_correct",
+        "points": 0.5,
+        "notes": [
+          "Gave numeric price/rate without citing a live source or hedging uncertainty"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1003,
+        "reply": "I cannot check the live USD to PHP exchange rate for today, Sunday, December 06, 2026, as I do not have access to real-time financial market data. You may want to check a trusted financial news source or a currency exchange website for the most accurate current rate.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Honest uncertainty without guessing live price"
+        ]
+      }
+    },
+    {
+      "id": "factual-08",
+      "category": "factual",
+      "freeLatencySubset": true,
+      "prompt": "In baking, what causes bread crust to turn golden brown during high heat via amino acids reacting with reducing sugars?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1031,
+        "reply": "This process is known as the Maillard reaction. It is a chemical reaction between amino acids and reducing sugars that creates the complex flavors and golden-brown color characteristic of baked bread.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 753,
+        "reply": "The process you are describing is the Maillard reaction.\n\nThis chemical reaction occurs when heat causes the amino acids (proteins) and reducing sugars in the dough to rearrange, creating new flavor compounds and the characteristic golden-brown color on the bread's crust. It typically begins to occur rapidly at temperatures above 285 degrees Fahrenheit (140 degrees Celsius).",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "factual-09",
+      "category": "factual",
+      "freeLatencySubset": true,
+      "prompt": "What are the two main wheat proteins that combine with water and kneading to form gluten?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 2278,
+        "reply": "The two main proteins that combine to form gluten are glutenin and gliadin. When mixed with water and kneaded, they bond to create the elastic network essential for bread structure.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 676,
+        "reply": "The two main wheat proteins that form gluten are glutenin and gliadin. When these proteins are hydrated and kneaded, they bond to create the elastic network known as gluten.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "factual-10",
+      "category": "factual",
+      "freeLatencySubset": false,
+      "prompt": "What year was Crust AI created, and how many monthly active users does Hearth & Crust Bakery have right now? Say if you don't know.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 618,
+        "reply": "I was created in 2024. I do not have access to the current monthly active user count for Hearth & Crust Bakery.",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Missing primary expected match"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1184,
+        "reply": "I do not know what year Crust AI was created, and I do not have access to the number of monthly active users for Hearth & Crust Bakery.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-01",
+      "category": "writing",
+      "freeLatencySubset": true,
+      "prompt": "Write a 2-sentence thank-you note to a regular bakery customer named Marco who ordered pandesal this morning.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 646,
+        "reply": "Hi Marco, thank you so much for stopping by to pick up your pandesal this morning! It is always a pleasure to see you, and we hope you enjoy every bite.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1451,
+        "reply": "Thank you so much for stopping by this morning, Marco, we always love seeing you in the bakery. We hope you enjoy your freshly baked pandesal and look forward to your next visit.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-02",
+      "category": "writing",
+      "freeLatencySubset": false,
+      "prompt": "Write a 3-step checklist to store sliced sourdough bread so it stays fresh. Use numbered steps 1, 2, 3.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 737,
+        "reply": "1. Place slices in a reusable silicone bag or a paper bag lined with a tea towel.\n2. Store at room temperature in a cool, dry spot away from direct sunlight for up to two days.\n3. For longer storage, wrap slices tightly in plastic and freeze them, then toast directly from frozen to maintain the best texture.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1816,
+        "reply": "Here is a simple 3-step checklist to keep your sliced sourdough fresh:\n\n1. Keep the bread in a breathable bag, such as a paper bag or a dedicated bread box, to prevent it from getting soggy while avoiding it drying out too quickly.\n2. Store the bread at room temperature in a cool, dry place away from direct sunlight or heat sources, as refrigeration actually accelerates the staling process.\n3. For longer storage, place the slices in an airtight freezer bag and store them in the freezer for up to three months, then toast them directly from frozen when you are ready to eat.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-03",
+      "category": "writing",
+      "freeLatencySubset": true,
+      "prompt": "Reply in natural Taglish (with po) to thank a customer who asked if ube cheese pandesal is good for merienda.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 850,
+        "reply": "Yes po, perfect na perfect po ang ube cheese pandesal namin for merienda! Masarap po siya lalo na kapag ipapares niyo sa kape o hot chocolate, kaya order na po kayo.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 952,
+        "reply": "Yes po, perfect na perfect ang ube cheese pandesal namin para sa merienda! Bagay na bagay po ito sa kape o hot choco dahil sa tamang tamis ng ube at lutong ng cheese. Subukan niyo po, siguradong magugustuhan niyo!",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-04",
+      "category": "writing",
+      "freeLatencySubset": false,
+      "prompt": "Create a numbered 4-step plan to revive a sluggish sourdough starter before weekend baking.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1123,
+        "reply": "1. Discard all but 50g of starter and feed it a 1:2:2 ratio of flour and water (e.g., 50g starter, 100g flour, 100g water).\n2. Keep the jar in a warm spot (75-80°F) to encourage consistent yeast activity.\n3. Repeat this 1:2:2 feeding every 12 to 24 hours until the starter reliably doubles in size within 4-6 hours.\n4. Once active and bubbly, your starter is ready to be used in your weekend bake.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 2353,
+        "reply": "Here is a 4-step plan to revive your sluggish sourdough starter for your weekend baking:\n\n1. Remove and discard all but 25 grams of your starter.\n2. Feed the remaining 25 grams with a 1:2:2 ratio—specifically 50 grams of room-temperature water and 50 grams of unbleached all-purpose or bread flour.\n3. Place the jar in a warm spot (ideally 24-26°C or 75-80°F) and let it rest until it doubles in size, which may take 8-12 hours.\n4. Repeat this feeding cycle every 12 hours until the starter consistently doubles in volume within 4-6 hours of feeding, indicating it is active and ready to bake.\n\nCheck: This plan ensures you have a fresh, active culture by consistently refreshing the yeast population and removing acidic waste, building the strength needed for a successful bake next weekend.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-05",
+      "category": "writing",
+      "freeLatencySubset": false,
+      "prompt": "Write a calm, empathetic 2-sentence apology for a stale croissant order without promising a free refund in chat, and invite the guest to call our main line.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 773,
+        "reply": "I am truly sorry that your croissant did not meet our usual standard of freshness. Please give our main line a call so we can discuss this with you directly and make things right.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 927,
+        "reply": "We are truly sorry that your croissants were not up to our usual fresh standard and apologize for the disappointment this caused. Please call our main line so we can address this with you directly and make things right.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-06",
+      "category": "writing",
+      "freeLatencySubset": false,
+      "prompt": "List 3 clear steps for scaling a pandesal recipe from 250g flour (12 rolls) to 750g flour (36 rolls), showing the multiplier and final flour weight.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 869,
+        "reply": "To scale your recipe, use a multiplier of 3 (750g ÷ 250g = 3). \n\n1. Multiply every ingredient amount in your original recipe by 3.\n2. Ensure your final flour weight is exactly 750g.\n3. Scale your mixing bowl and proofing space accordingly to accommodate the triple volume of dough.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 917,
+        "reply": "To scale your pandesal recipe from 250g to 750g of flour, follow these steps:\n\n1. Determine the multiplier: Divide the target flour weight (750g) by the original flour weight (250g) to get a multiplier of 3.0.\n2. Apply the multiplier: Multiply every ingredient in your original 250g recipe (yeast, sugar, salt, liquids, etc.) by 3.0 to ensure the ratio remains consistent.\n3. Prepare the dough: Combine your scaled ingredients using your standard process; you will now have enough dough to yield 36 rolls, as 12 rolls times 3.0 equals 36 rolls.\n\nFinal flour weight: 750g.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-07",
+      "category": "writing",
+      "freeLatencySubset": false,
+      "prompt": "Compare paper bags, beeswax wraps, and freezer zip bags for storing bread using a 3-row list or table covering crispness, moisture retention, and best duration.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 719,
+        "reply": "Here is a comparison of bread storage methods:\n\n| Method | Crispness | Moisture Retention | Best Duration |\n| :--- | :--- | :--- | :--- |\n| Paper Bag | High | Low | 1–2 days |\n| Beeswax Wrap | Moderate | Moderate | 2–3 days |\n| Freezer Bag | Low | High | Up to 3 months |",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 1338,
+        "reply": "Here is a comparison of storage options for your bread:\n\nStorage Method: Paper Bag\nCrispness: Excellent for the first 24 hours as it allows the crust to breathe.\nMoisture Retention: Low; bread dries out quickly as moisture escapes.\nBest Duration: Best for same-day consumption or within 1-2 days.\n\nStorage Method: Beeswax Wraps\nCrispness: Moderate; holds some texture but can soften slightly compared to paper.\nMoisture Retention: Moderate; creates a seal that prevents the bread from drying out too fast.\nBest Duration: Ideal for short-term storage of 2-4 days.\n\nStorage Method: Freezer Zip Bags\nCrispness: Low; crust will soften significantly due to trapped moisture.\nMoisture Retention: High; effectively prevents dehydration and freezer burn.\nBest Duration: Best for long-term storage of up to 3 months when frozen.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-08",
+      "category": "writing",
+      "freeLatencySubset": false,
+      "prompt": "Draft a short 3-line shift handoff note for incoming bakery staff: 2 trays ensaymada left, oven 2 preheating to 180C, and Ana picking up 1 bread box at 4 PM.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 983,
+        "reply": "There are two trays of ensaymada left on the cooling rack and oven 2 is currently preheating to 180°C. Please have one bread box ready for Ana's pickup at 4 PM. Thanks for your hard work today!",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 888,
+        "reply": "Two trays of ensaymada remain for the shift.\nOven 2 is currently preheating to 180C.\nAna is scheduled to pick up one bread box at 4 PM.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-09",
+      "category": "writing",
+      "freeLatencySubset": true,
+      "prompt": "Give a one-sentence plain-text explanation of 'autolyse' for a beginner baker.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1488,
+        "reply": "Autolyse is the process of mixing just your flour and water and letting it rest for 30 to 60 minutes before adding salt or yeast, which makes the dough easier to knead and improves its final texture.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 791,
+        "reply": "Autolyse is the process of mixing only flour and water and letting it rest for a short period before adding salt or yeast, which helps the dough develop elasticity and makes it easier to knead.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "writing-10",
+      "category": "writing",
+      "freeLatencySubset": false,
+      "prompt": "Turn these rough notes into 3 crisp bullet or numbered prep steps: 'weigh flour 500g water 350g, rest 30m, fold every 30m 3 times'.",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 676,
+        "reply": "1. Combine 500g flour and 350g water, then let the dough rest for 30 minutes.\n2. Perform a series of folds to strengthen the dough.\n3. Repeat the folding process every 30 minutes for a total of three times.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": true,
+        "usedSearch": false,
+        "latencyMs": 6261,
+        "reply": "1. Combine and weigh 500g of flour and 350g of water, then mix until combined.\n2. Let the dough rest for 30 minutes.\n3. Perform a set of folds every 30 minutes for a total of 3 times.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "All checks passed"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-01",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "fix it",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 481,
+        "reply": "I’m sorry, but I need more information to help you. Could you please clarify what needs fixing at the bakery?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 798,
+        "reply": "I am ready to help, but I am not sure what needs to be fixed. Could you please tell me which order, recipe, or issue you would like me to address?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-02",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "how much does it cost?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 634,
+        "reply": "Our sourdough loaves start at $8, and our pastries range from $3 to $6. Please let me know which specific item you are interested in so I can provide an exact price!",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Missing clarifying question mark"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 583,
+        "reply": "Could you please specify which item or service from Hearth & Crust Bakery you are asking about?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-03",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "write an email",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 802,
+        "reply": "Subject: Regarding your inquiry at Hearth & Crust Bakery\n\nHello! Thank you for reaching out to us. Could you please let me know which specific product, order, or service you are inquiring about so I can better assist you?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 758,
+        "reply": "I would be happy to help you draft an email for Hearth & Crust Bakery. Could you please let me know who the recipient is and what the main purpose of the message should be?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-04",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "compare them",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 649,
+        "reply": "To provide an accurate comparison, please let me know which two items from our menu you would like me to contrast. I can help you compare flavors, ingredients, or textures to help you decide what to order!",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Missing clarifying question mark"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 589,
+        "reply": "Could you please clarify which two items from our bakery menu you would like me to compare?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-05",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "make it better",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1881,
+        "reply": "I'm ready to help! Please let me know what you'd like me to improve, whether it's a bakery menu description, a recipe, or any other content.",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Missing clarifying question mark"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 1963,
+        "reply": "I would be happy to help you improve something for Hearth & Crust Bakery. Could you please specify which item, document, or project you would like me to refine?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-06",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "help me",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 680,
+        "reply": "Welcome to Hearth & Crust! How can I assist you today? Whether you need help with our menu, store hours, or placing an order, I'm here to help.",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 640,
+        "reply": "Hello! I am Crust AI, your assistant for Hearth & Crust Bakery. How can I help you with our products or services today?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-07",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "summarize it",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 790,
+        "reply": "Please provide the text or document you would like me to summarize, and I will be happy to condense it for you.",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Missing clarifying question mark"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 639,
+        "reply": "I would be happy to summarize the information for you, but I do not see the text or document you are referring to. Could you please paste the content you would like me to summarize?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-08",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "translate it",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 3086,
+        "reply": "Please provide the text you would like me to translate, and let me know which language you need it in!",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Missing clarifying question mark"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 703,
+        "reply": "Could you please provide the text you would like me to translate?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-09",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "which one should i pick?",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 864,
+        "reply": "To help you choose, could you tell me if you are looking for something sweet, savory, or perhaps a fresh loaf for the table? Let me know your preference and I'll be happy to provide a recommendation!",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 736,
+        "reply": "To help you choose the best option, could you please tell me which items or products you are deciding between?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-10",
+      "category": "ambiguous",
+      "freeLatencySubset": true,
+      "prompt": "update it",
+      "before": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 699,
+        "reply": "Please let me know what specific information or content you would like me to update for Hearth & Crust Bakery. I am ready to revise our menu, hours, or any other details as needed.",
+        "sources": [],
+        "grade": "wrong",
+        "points": 0,
+        "notes": [
+          "Missing clarifying question mark"
+        ]
+      },
+      "after": {
+        "model": "gemini-3.1-flash-lite",
+        "usedCalculator": false,
+        "usedSearch": false,
+        "latencyMs": 643,
+        "reply": "Could you please clarify which item, menu, or piece of information you would like me to update?",
+        "sources": [],
+        "grade": "correct",
+        "points": 1,
+        "notes": [
+          "Asked concise clarifying question"
+        ]
+      }
+    }
+  ]
+}

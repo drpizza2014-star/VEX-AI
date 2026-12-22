@@ -1,0 +1,15 @@
+{
+  "greetings": [
+    "VEX AI ready.",
+    "How can I help?",
+    "Gemini. Helium. Speed.",
+    "Ask anything."
+  ],
+  "tips": [
+    "Use /prompt to build a structured prompt.",
+    "Tap the camera icon to attach a photo.",
+    "Ask to generate or design an image anytime.",
+    "Switch between VEX Core and VEX Pro in the header.",
+    "Keep questions focused for faster answers."
+  ]
+}

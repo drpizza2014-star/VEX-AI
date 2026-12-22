@@ -1,0 +1,14 @@
+node_modules
+dist
+android/.gradle
+android/app/build
+.git
+.crust-*.json
+.crust-backups
+.crust-private-photos
+.env
+.env.*
+!.env.example
+*.apk
+*.aab
+*.keystore

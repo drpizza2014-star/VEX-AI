@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.crust-*
+.tmp-shots/
+public/assets/aistudio/
+releases/
+*.jks
+*.keystore

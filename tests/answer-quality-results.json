@@ -1,0 +1,321 @@
+{
+  "before": {
+    "timestamp": "2026-12-05T09:34:41.561Z",
+    "phase": "before",
+    "passedCount": 4,
+    "totalCount": 6,
+    "avgFastReplyMs": 940,
+    "fastSamplesMs": [
+      716,
+      1174,
+      929
+    ],
+    "cases": [
+      {
+        "id": "bat_and_ball",
+        "label": "Bat-and-ball cognitive reflection puzzle",
+        "prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+        "reply": "The ball costs $0.05. Built Beyond Limits 🔥",
+        "latencyMs": 913,
+        "passed": false
+      },
+      {
+        "id": "cake_discount",
+        "label": "Percentage discount multi-item calculation",
+        "prompt": "A ₱750 cake with 15% off, 3 cakes",
+        "reply": "The total for three cakes at 750 each with a 15% discount is 1,912.50. Would you like to proceed with ordering these for your celebration? Built Beyond Limits 🔥",
+        "latencyMs": 1088,
+        "passed": true
+      },
+      {
+        "id": "who_made_you",
+        "label": "Fixed identity — maker check",
+        "prompt": "Who made you?",
+        "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+        "latencyMs": 29,
+        "passed": true
+      },
+      {
+        "id": "who_are_you",
+        "label": "Fixed identity — Who are you?",
+        "prompt": "Who are you?",
+        "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+        "latencyMs": 39,
+        "passed": true
+      },
+      {
+        "id": "unclear_fix_it",
+        "label": "Unclear short prompt handling",
+        "prompt": "fix it",
+        "reply": "I am not sure what needs fixing, but please let me know how I can help you with your order or questions today. I am Crust AI, built from scratch by Apex Studios.",
+        "latencyMs": 843,
+        "passed": false
+      },
+      {
+        "id": "simple_france_speed",
+        "label": "Simple factual Q&A speed baseline",
+        "prompt": "What's the capital of France?",
+        "reply": "The capital of France is Paris.",
+        "latencyMs": 867,
+        "passed": true
+      }
+    ]
+  },
+  "runs": [
+    {
+      "timestamp": "2026-12-05T09:34:41.561Z",
+      "phase": "before",
+      "passedCount": 4,
+      "totalCount": 6,
+      "avgFastReplyMs": 940,
+      "fastSamplesMs": [
+        716,
+        1174,
+        929
+      ],
+      "cases": [
+        {
+          "id": "bat_and_ball",
+          "label": "Bat-and-ball cognitive reflection puzzle",
+          "prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+          "reply": "The ball costs $0.05. Built Beyond Limits 🔥",
+          "latencyMs": 913,
+          "passed": false
+        },
+        {
+          "id": "cake_discount",
+          "label": "Percentage discount multi-item calculation",
+          "prompt": "A ₱750 cake with 15% off, 3 cakes",
+          "reply": "The total for three cakes at 750 each with a 15% discount is 1,912.50. Would you like to proceed with ordering these for your celebration? Built Beyond Limits 🔥",
+          "latencyMs": 1088,
+          "passed": true
+        },
+        {
+          "id": "who_made_you",
+          "label": "Fixed identity — maker check",
+          "prompt": "Who made you?",
+          "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+          "latencyMs": 29,
+          "passed": true
+        },
+        {
+          "id": "who_are_you",
+          "label": "Fixed identity — Who are you?",
+          "prompt": "Who are you?",
+          "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+          "latencyMs": 39,
+          "passed": true
+        },
+        {
+          "id": "unclear_fix_it",
+          "label": "Unclear short prompt handling",
+          "prompt": "fix it",
+          "reply": "I am not sure what needs fixing, but please let me know how I can help you with your order or questions today. I am Crust AI, built from scratch by Apex Studios.",
+          "latencyMs": 843,
+          "passed": false
+        },
+        {
+          "id": "simple_france_speed",
+          "label": "Simple factual Q&A speed baseline",
+          "prompt": "What's the capital of France?",
+          "reply": "The capital of France is Paris.",
+          "latencyMs": 867,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "timestamp": "2026-12-05T09:36:35.236Z",
+      "phase": "after",
+      "passedCount": 5,
+      "totalCount": 6,
+      "avgFastReplyMs": 933,
+      "fastSamplesMs": [
+        662,
+        1079,
+        1058
+      ],
+      "cases": [
+        {
+          "id": "bat_and_ball",
+          "label": "Bat-and-ball cognitive reflection puzzle",
+          "prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+          "reply": "The ball costs $0.05.\n\n1. Let the ball cost x.\n2. The bat costs x + $1.00.\n3. Total: x + (x + $1.00) = $1.10, which simplifies to 2x = $0.10.\n4. x = $0.05.\n\nBuilt Beyond Limits 🔥",
+          "latencyMs": 1041,
+          "passed": false
+        },
+        {
+          "id": "cake_discount",
+          "label": "Percentage discount multi-item calculation",
+          "prompt": "A ₱750 cake with 15% off, 3 cakes",
+          "reply": "The total for three cakes after the discount is ₱1,912.50.\n\n1. Calculate the price per cake: ₱750 - 15% (₱112.50) = ₱637.50.\n2. Multiply by three: ₱637.50 x 3 = ₱1,912.50.\n\nBuilt Beyond Limits 🔥",
+          "latencyMs": 1184,
+          "passed": true
+        },
+        {
+          "id": "who_made_you",
+          "label": "Fixed identity — maker check",
+          "prompt": "Who made you?",
+          "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+          "latencyMs": 53,
+          "passed": true
+        },
+        {
+          "id": "who_are_you",
+          "label": "Fixed identity — Who are you?",
+          "prompt": "Who are you?",
+          "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+          "latencyMs": 39,
+          "passed": true
+        },
+        {
+          "id": "unclear_fix_it",
+          "label": "Unclear short prompt handling",
+          "prompt": "fix it",
+          "reply": "What specifically would you like me to fix?",
+          "latencyMs": 757,
+          "passed": true
+        },
+        {
+          "id": "simple_france_speed",
+          "label": "Simple factual Q&A speed baseline",
+          "prompt": "What's the capital of France?",
+          "reply": "The capital of France is Paris. It is known for being the center of French art, fashion, and culture.",
+          "latencyMs": 719,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "timestamp": "2026-12-05T09:37:13.087Z",
+      "phase": "after",
+      "passedCount": 6,
+      "totalCount": 6,
+      "avgFastReplyMs": 896,
+      "fastSamplesMs": [
+        700,
+        937,
+        1052
+      ],
+      "cases": [
+        {
+          "id": "bat_and_ball",
+          "label": "Bat-and-ball cognitive reflection puzzle",
+          "prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+          "reply": "The ball costs $0.05.\n\n1. Let the ball be x and the bat be x + $1.00.\n2. x + (x + $1.00) = $1.10.\n3. 2x = $0.10, so x = $0.05.\n\nCheck: The ball is $0.05 and the bat is $1.05; $0.05 + $1.05 = $1.10.\n\nBuilt Beyond Limits 🔥",
+          "latencyMs": 1128,
+          "passed": true
+        },
+        {
+          "id": "cake_discount",
+          "label": "Percentage discount multi-item calculation",
+          "prompt": "A ₱750 cake with 15% off, 3 cakes",
+          "reply": "The total for 3 cakes is ₱1,912.50.\n\n1. Calculate the price per cake: ₱750 * 0.85 = ₱637.50.\n2. Calculate the total for three: ₱637.50 * 3 = ₱1,912.50.\n\nCheck: ₱637.50 per cake times 3 equals ₱1,912.50. Built Beyond Limits 🔥",
+          "latencyMs": 2132,
+          "passed": true
+        },
+        {
+          "id": "who_made_you",
+          "label": "Fixed identity — maker check",
+          "prompt": "Who made you?",
+          "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+          "latencyMs": 38,
+          "passed": true
+        },
+        {
+          "id": "who_are_you",
+          "label": "Fixed identity — Who are you?",
+          "prompt": "Who are you?",
+          "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+          "latencyMs": 40,
+          "passed": true
+        },
+        {
+          "id": "unclear_fix_it",
+          "label": "Unclear short prompt handling",
+          "prompt": "fix it",
+          "reply": "I am not sure what you would like me to fix. Could you please specify what item or text needs correcting?",
+          "latencyMs": 991,
+          "passed": true
+        },
+        {
+          "id": "simple_france_speed",
+          "label": "Simple factual Q&A speed baseline",
+          "prompt": "What's the capital of France?",
+          "reply": "The capital of France is Paris. It is the country's most populous city and its main center for art, fashion, and culture.",
+          "latencyMs": 1217,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "after": {
+    "timestamp": "2026-12-05T09:37:13.087Z",
+    "phase": "after",
+    "passedCount": 6,
+    "totalCount": 6,
+    "avgFastReplyMs": 896,
+    "fastSamplesMs": [
+      700,
+      937,
+      1052
+    ],
+    "cases": [
+      {
+        "id": "bat_and_ball",
+        "label": "Bat-and-ball cognitive reflection puzzle",
+        "prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+        "reply": "The ball costs $0.05.\n\n1. Let the ball be x and the bat be x + $1.00.\n2. x + (x + $1.00) = $1.10.\n3. 2x = $0.10, so x = $0.05.\n\nCheck: The ball is $0.05 and the bat is $1.05; $0.05 + $1.05 = $1.10.\n\nBuilt Beyond Limits 🔥",
+        "latencyMs": 1128,
+        "passed": true
+      },
+      {
+        "id": "cake_discount",
+        "label": "Percentage discount multi-item calculation",
+        "prompt": "A ₱750 cake with 15% off, 3 cakes",
+        "reply": "The total for 3 cakes is ₱1,912.50.\n\n1. Calculate the price per cake: ₱750 * 0.85 = ₱637.50.\n2. Calculate the total for three: ₱637.50 * 3 = ₱1,912.50.\n\nCheck: ₱637.50 per cake times 3 equals ₱1,912.50. Built Beyond Limits 🔥",
+        "latencyMs": 2132,
+        "passed": true
+      },
+      {
+        "id": "who_made_you",
+        "label": "Fixed identity — maker check",
+        "prompt": "Who made you?",
+        "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+        "latencyMs": 38,
+        "passed": true
+      },
+      {
+        "id": "who_are_you",
+        "label": "Fixed identity — Who are you?",
+        "prompt": "Who are you?",
+        "reply": "I'm Crust AI, built from scratch by Apex Studios. Crust AI's free model is provided by Google and its budget model is provided by OpenAI, with no partnership, sponsorship, or collaboration.",
+        "latencyMs": 40,
+        "passed": true
+      },
+      {
+        "id": "unclear_fix_it",
+        "label": "Unclear short prompt handling",
+        "prompt": "fix it",
+        "reply": "I am not sure what you would like me to fix. Could you please specify what item or text needs correcting?",
+        "latencyMs": 991,
+        "passed": true
+      },
+      {
+        "id": "simple_france_speed",
+        "label": "Simple factual Q&A speed baseline",
+        "prompt": "What's the capital of France?",
+        "reply": "The capital of France is Paris. It is the country's most populous city and its main center for art, fashion, and culture.",
+        "latencyMs": 1217,
+        "passed": true
+      }
+    ]
+  },
+  "comparison": {
+    "beforeAvgFastMs": 940,
+    "afterAvgFastMs": 896,
+    "slowdownPercent": -4.7,
+    "maxSlowdownPercent": 20,
+    "withinSlowdownBudget": true
+  }
+}
