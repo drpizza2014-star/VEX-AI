@@ -1,5 +1,5 @@
 export const DEFAULT_PRODUCTION_APP_URL =
-  'https://vex-ai-w1v9.onrender.com';
+  'https://vex-ai-tvw8.onrender.com';
 
 export function isDevPreviewOrigin(urlOrHost: string): boolean {
   const value = urlOrHost.trim().toLowerCase();
