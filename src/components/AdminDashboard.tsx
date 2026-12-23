@@ -3865,7 +3865,7 @@ export function AdminDashboard() {
           rel="noopener noreferrer"
           className="inline-flex min-h-[44px] items-center px-1.5 whitespace-nowrap text-[13px] text-[#52525B] dark:text-[#A1A1AA] hover:underline decoration-[#09090B] dark:decoration-[#E4E4E7] decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#09090B] rounded-lg"
         >
-          VEX AI · Gemini. Helium. Speed.
+          VEX AI · Your AI. Your intelligence. Your VEX.
         </a>
       </footer>
 

@@ -1,6 +1,6 @@
 {
   "name": "VEX AI",
-  "description": "VEX AI — Gemini. Helium. Speed. A futuristic, full-screen mobile AI assistant with minimal black, dark gray, and white design.",
+  "description": "VEX AI — Your AI. Your intelligence. Your VEX. Modern dark obsidian workspace with VEX Flash, VEX Intelligence, VEX Turbo, and VEX Drive.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

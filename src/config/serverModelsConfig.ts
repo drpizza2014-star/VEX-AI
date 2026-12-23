@@ -123,7 +123,7 @@ export const SERVER_MODELS_CONFIG: Record<CrustModelId, ServerModelEntry> = {
     modelId: BUDGET_PROVIDER_MODEL_ID,
     strongModelId: STRONG_PROVIDER_MODEL_ID,
     apiKeyEnv: 'OPENAI_API_KEY',
-    minPlan: 'budget',
+    minPlan: 'pro',
     maxOutputTokens: BUDGET_MAX_OUTPUT_TOKENS,
   },
 };

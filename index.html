@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <title>VEX AI — Gemini. Helium. Speed.</title>
-    <meta name="description" content="VEX AI — Gemini. Helium. Speed. A minimal, futuristic mobile AI assistant powered by Gemini and Helium for fast, edge-to-edge conversations on Android and the web." />
-    <meta property="og:title" content="VEX AI — Gemini. Helium. Speed." />
-    <meta property="og:description" content="VEX AI — Gemini. Helium. Speed. A minimal, futuristic mobile AI assistant powered by Gemini and Helium for fast, edge-to-edge conversations on Android and the web." />
+    <title>VEX AI — Your AI. Your intelligence. Your VEX.</title>
+    <meta name="description" content="VEX AI — Your AI. Your intelligence. Your VEX. Fast, intelligent AI chat, code studio, and VEX Drive on desktop and mobile." />
+    <meta property="og:title" content="VEX AI — Your AI. Your intelligence. Your VEX." />
+    <meta property="og:description" content="VEX AI — Your AI. Your intelligence. Your VEX. Fast, intelligent AI chat, code studio, and VEX Drive on desktop and mobile." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#09090B" />
@@ -18,7 +18,7 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body style="background:#09090B;color:#FAFAFA;margin:0;">
     <noscript>
@@ -253,6 +253,13 @@
               .catch(function () {});
           }
         }
+        var mainScriptRetried = false;
+        function isIgnorableBootMessage(msg) {
+          if (!msg) return false;
+          return /websocket|resizeobserver|aborterror|the user aborted a request|loading css chunk|chrome-extension/i.test(
+            String(msg)
+          );
+        }
         window.addEventListener(
           'error',
           function (evt) {
@@ -260,8 +267,19 @@
             var target = evt && evt.target;
             if (target && target.tagName === 'SCRIPT') {
               var assetUrl = target.src || target.href || 'unknown script';
+              if (!mainScriptRetried && /\/src\/main\.tsx/i.test(assetUrl)) {
+                mainScriptRetried = true;
+                window.setTimeout(function () {
+                  if (bootFinished || bootErrorShown) return;
+                  var retryScript = document.createElement('script');
+                  retryScript.type = 'module';
+                  retryScript.src = '/src/main.tsx?retry=' + Date.now();
+                  document.body.appendChild(retryScript);
+                }, 900);
+                return;
+              }
               showBootError('Failed to load resource: ' + assetUrl, 'generic', assetUrl, 'network error');
-            } else if (evt && evt.message && !/websocket/i.test(evt.message)) {
+            } else if (evt && evt.message && !isIgnorableBootMessage(evt.message)) {
               showBootError(evt.message, 'generic', window.location.href, 'network error');
             }
           },
@@ -269,18 +287,32 @@
         );
         window.addEventListener('unhandledrejection', function (evt) {
           if (bootFinished) return;
+          var reason = evt && evt.reason;
           var errMsg =
-            evt && evt.reason && evt.reason.message
-              ? evt.reason.message
-              : 'Startup request failed before the interface could render.';
-          if (/websocket/i.test(errMsg)) return;
-          var isTimeout = evt && evt.reason && (evt.reason.name === 'AbortError' || /timeout|timed?\s*out/i.test(errMsg));
-          showBootError(
-            errMsg,
-            isTimeout ? 'timeout' : 'generic',
-            window.location.href,
-            isTimeout ? 'timeout' : 'network error'
-          );
+            reason && reason.message
+              ? reason.message
+              : typeof reason === 'string'
+              ? reason
+              : '';
+          if (
+            (reason && reason.name === 'AbortError') ||
+            isIgnorableBootMessage(errMsg)
+          ) {
+            return;
+          }
+          // Only trigger fatal boot screen if it is an actual JS runtime/module error
+          if (
+            reason instanceof SyntaxError ||
+            reason instanceof ReferenceError ||
+            reason instanceof TypeError
+          ) {
+            showBootError(
+              errMsg || 'Startup module error before the interface could render.',
+              'generic',
+              window.location.href,
+              'network error'
+            );
+          }
         });
         window.setTimeout(function () {
           if (!bootFinished && root && root.childElementCount === 0) {

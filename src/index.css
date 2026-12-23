@@ -3,8 +3,8 @@
 
 @layer base {
   :root {
-    --font-display: "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-sans: "Inter", "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: "Plus Jakarta Sans", "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
     /* Minimal Crisp Light Mode */
@@ -15,31 +15,39 @@
     --text-secondary: #52525b;
     --border-hairline: #e4e4e7;
 
-    --accent-bg: #09090b;
-    --accent-bg-hover: #27272a;
-    --accent-hover: #27272a;
+    --accent-bg: #16a34a;
+    --accent-bg-hover: #15803d;
+    --accent-hover: #15803d;
     --accent-fg: #ffffff;
-    --accent-text: #09090b;
-    --accent-tint: rgba(9, 9, 11, 0.08);
-    --accent-swatch: #09090b;
+    --accent-text: #15803d;
+    --accent-tint: rgba(22, 163, 74, 0.1);
+    --accent-swatch: #16a34a;
+    --vex-green: #22c55e;
+    --vex-green-bright: #4ade80;
+    --vex-green-tint: rgba(34, 197, 94, 0.12);
+    --vex-green-border: rgba(34, 197, 94, 0.45);
   }
 
   .dark {
-    /* Futuristic Obsidian Dark Mode */
+    /* VEX AI Near-Black & Dark Charcoal with Electric Green Accent */
     --canvas-bg: #09090b;
     --surface-bg: #111113;
-    --surface-card: #161618;
+    --surface-card: #161619;
     --text-primary: #fafafa;
     --text-secondary: #a1a1aa;
     --border-hairline: #27272a;
 
-    --accent-bg: #ffffff;
-    --accent-bg-hover: #e4e4e7;
-    --accent-hover: #e4e4e7;
-    --accent-fg: #09090b;
-    --accent-text: #fafafa;
-    --accent-tint: rgba(255, 255, 255, 0.1);
-    --accent-swatch: #ffffff;
+    --accent-bg: #22c55e;
+    --accent-bg-hover: #16a34a;
+    --accent-hover: #16a34a;
+    --accent-fg: #041d0e;
+    --accent-text: #4ade80;
+    --accent-tint: rgba(34, 197, 94, 0.14);
+    --accent-swatch: #22c55e;
+    --vex-green: #22c55e;
+    --vex-green-bright: #4ade80;
+    --vex-green-tint: rgba(34, 197, 94, 0.14);
+    --vex-green-border: rgba(34, 197, 94, 0.48);
   }
 
   html,
@@ -104,10 +112,33 @@
   color: var(--text-primary);
 }
 
-.touch-scroll {
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
+@layer utilities {
+  .touch-scroll {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    overscroll-behavior-y: contain;
+  }
+
+  .touch-scroll-x {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .touch-scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+
+  .touch-scroll-xy {
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y pinch-zoom;
+    overscroll-behavior: contain;
+  }
 }
 
 .app-container {
@@ -154,24 +185,24 @@
   top: env(safe-area-inset-top, 0px);
 }
 
-/* Accent themes — Graphite/Monochrome is default VEX AI identity */
+/* Accent themes — Electric Green on Near-Black Obsidian is default VEX AI identity */
 html[data-accent="graphite"] {
-  --accent-bg: #09090b;
-  --accent-bg-hover: #27272a;
-  --accent-hover: #27272a;
+  --accent-bg: #16a34a;
+  --accent-bg-hover: #15803d;
+  --accent-hover: #15803d;
   --accent-fg: #ffffff;
-  --accent-text: #09090b;
-  --accent-tint: rgba(9, 9, 11, 0.08);
-  --accent-swatch: #09090b;
+  --accent-text: #15803d;
+  --accent-tint: rgba(22, 163, 74, 0.1);
+  --accent-swatch: #16a34a;
 }
 html.dark[data-accent="graphite"] {
-  --accent-bg: #ffffff;
-  --accent-bg-hover: #e4e4e7;
-  --accent-hover: #e4e4e7;
-  --accent-fg: #09090b;
-  --accent-text: #fafafa;
-  --accent-swatch: #ffffff;
-  --accent-tint: rgba(255, 255, 255, 0.1);
+  --accent-bg: #22c55e;
+  --accent-bg-hover: #16a34a;
+  --accent-hover: #16a34a;
+  --accent-fg: #041d0e;
+  --accent-text: #4ade80;
+  --accent-swatch: #22c55e;
+  --accent-tint: rgba(34, 197, 94, 0.14);
 }
 
 html[data-accent="terracotta"] {

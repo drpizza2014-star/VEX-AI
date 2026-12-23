@@ -155,10 +155,13 @@ export function areBrowserCookiesBlocked(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return false;
   }
-  if (isLocalFileContext()) {
+  if (isLocalFileContext() && !isCapacitorWebView()) {
     return true;
   }
-  return navigator.cookieEnabled === false;
+  if (navigator.cookieEnabled === false) {
+    return true;
+  }
+  return false;
 }
 
 export function apiUrl(path: string): string {

@@ -18,8 +18,8 @@ import { TIPS_ENABLED } from './tipsConfig.ts';
 export const DEFAULT_BAKERY_CONFIG: BakeryRuntimeConfig = {
   BAKERY_NAME: 'VEX AI',
   ASSISTANT_NAME: 'VEX AI',
-  ASSISTANT_TAGLINE: 'Gemini. Helium. Speed.',
-  GREETING: "Hi. I'm VEX AI — how can I help you today?",
+  ASSISTANT_TAGLINE: 'Your AI. Your intelligence. Your VEX.',
+  GREETING: "Your AI. Your intelligence. Your VEX.",
   LANGUAGE_MODE: 'auto',
   REPLY_LENGTH: 'short',
   SEARCH_ENABLED: true,
@@ -52,7 +52,7 @@ export const DEFAULT_BAKERY_CONFIG: BakeryRuntimeConfig = {
 
 export const DAILY_TOKEN_LIMIT = 100000;
 export const FREE_MODEL_ID = 'crust-nova-free';
-export const FREE_MODEL_DISPLAY_NAME = 'VEX Core (Free plan)';
+export const FREE_MODEL_DISPLAY_NAME = 'VEX Flash';
 export const LEGACY_FREE_MODEL_ID = 'crust-nova-legacy';
 
 export const IMAGE_REQUEST_KEYWORDS = [
@@ -154,16 +154,16 @@ export const CRUST_MODEL_OPTIONS: CrustModelOption[] = [
   },
   {
     id: 'crust-nova-budget',
-    name: 'VEX Pro',
-    badge: 'Pro',
-    headerLabel: 'VEX Pro',
-    description: 'Deeper analysis and longer, detailed responses.',
-    requiredPlan: 'budget',
+    name: 'VEX Turbo',
+    badge: 'PRO',
+    headerLabel: 'VEX Turbo',
+    description: 'Premium intelligence · Pro exclusive.',
+    requiredPlan: 'pro',
   },
 ];
 
 export const BUDGET_UPGRADE_REQUIRED_MESSAGE =
-  'Upgrade to the budget plan to use VEX Pro.';
+  'Active verified VEX Pro subscription (₱100/month) required for VEX Intelligence and VEX Turbo.';
 
 export function hasPlanAccess(
   userPlan: AccountPlan | undefined,

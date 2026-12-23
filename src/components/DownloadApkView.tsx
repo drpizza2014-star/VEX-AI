@@ -141,7 +141,7 @@ export function DownloadApkView() {
             Install VEX AI on your phone
           </h1>
           <p className="text-base md:text-sm leading-[1.6] text-[#52525B] dark:text-[#A1A1AA]">
-            Full-screen mobile experience, fast Gemini &amp; Helium replies, responsive GUI, and clean Android installation.
+            Full-screen mobile experience, fast VEX Flash &amp; VEX Intelligence replies, responsive GUI, and clean Android installation.
           </p>
         </div>
       </div>

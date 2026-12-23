@@ -1,4 +1,5 @@
-import { Check, Lock } from 'lucide-react';
+import { Check, Crown, Lock } from 'lucide-react';
+import { motion } from 'motion/react';
 import {
   BUDGET_UPGRADE_REQUIRED_MESSAGE,
   CRUST_MODEL_OPTIONS,
@@ -13,6 +14,7 @@ interface ModelPickerProps {
   isUpdating?: boolean;
   errorMessage?: string | null;
   onSelectModel: (modelId: CrustModelId) => void;
+  onRequestProUpgrade?: () => void;
   title?: string;
 }
 
@@ -23,6 +25,7 @@ export function ModelPicker({
   isUpdating = false,
   errorMessage = null,
   onSelectModel,
+  onRequestProUpgrade,
   title = 'Choose a model',
 }: ModelPickerProps) {
   const effectivePlan: AccountPlan =
@@ -45,60 +48,67 @@ export function ModelPicker({
 
       <div
         role="radiogroup"
-        aria-label="VEX Core model selection"
-        className="w-full min-w-0 space-y-3 sm:space-y-2.5"
+        aria-label="VEX AI model selection"
+        className="w-full min-w-0 space-y-2.5"
       >
         {CRUST_MODEL_OPTIONS.map((option) => {
           const isUnlocked =
             option.requiredPlan === 'free'
               ? isSignedIn
               : isSignedIn && hasPlanAccess(effectivePlan, option.requiredPlan);
-          const isBudgetLocked =
+          const isProLocked =
             option.requiredPlan !== 'free' &&
             (!isSignedIn || !hasPlanAccess(effectivePlan, option.requiredPlan));
-          const isSelected = selectedModelId === option.id && !isBudgetLocked;
+          const isSelected = selectedModelId === option.id && !isProLocked;
 
           return (
-            <button
+            <motion.button
               key={option.id}
               type="button"
               role="radio"
               aria-checked={isSelected}
               aria-disabled={!isUnlocked || isUpdating}
               disabled={isUpdating}
-              onClick={() => onSelectModel(option.id)}
-              className={`w-full min-w-0 min-h-[48px] md:min-h-[44px] rounded-2xl border p-3 sm:p-4 text-left transition-colors cursor-pointer disabled:cursor-wait ${
+              whileTap={{ scale: 0.99 }}
+              onClick={() => {
+                if (isProLocked && onRequestProUpgrade) {
+                  onRequestProUpgrade();
+                  return;
+                }
+                onSelectModel(option.id);
+              }}
+              className={`w-full min-w-0 min-h-[48px] md:min-h-[44px] rounded-2xl border p-3.5 sm:p-4 text-left transition-all cursor-pointer disabled:cursor-wait ${
                 isSelected
-                  ? 'border-[#09090B] dark:border-[#E4E4E7] bg-[#FAF4EE] dark:bg-[#231D19]'
-                  : isBudgetLocked
-                  ? 'border-[#E4E4E7] dark:border-[#27272A] bg-[#F7F5EE] dark:bg-[#191816] hover:border-[#D3CFC0] dark:hover:border-[#3A3833]'
-                  : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] hover:bg-[#F6F4EC] dark:hover:bg-[#18181B]'
+                  ? 'border-[#16A34A] dark:border-[#22C55E] bg-[#16A34A]/[0.07] dark:bg-[#22C55E]/[0.09]'
+                  : isProLocked
+                  ? 'border-purple-500/25 bg-[#FAFAFA] dark:bg-[#12101A] hover:border-purple-500/55'
+                  : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] hover:border-zinc-400 dark:hover:border-zinc-600'
               }`}
             >
               <div className="flex items-start justify-between gap-3 min-w-0">
-                <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <span className="font-display text-base md:text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA] break-words">
                       {option.name}
                     </span>
                     <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-md border text-sm md:text-xs font-medium whitespace-nowrap ${
-                        option.requiredPlan === 'budget'
-                          ? 'border-[#09090B]/35 dark:border-[#D97A58]/40 bg-[#09090B]/10 dark:bg-[#D97A58]/15 text-[#27272A] dark:text-[#F4B9A2]'
-                          : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] text-[#52525B] dark:text-[#C4C0B5]'
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold uppercase tracking-wider whitespace-nowrap ${
+                        option.requiredPlan !== 'free'
+                          ? 'border-purple-500/45 bg-purple-500/15 text-purple-600 dark:text-purple-300'
+                          : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] text-[#52525B] dark:text-[#A1A1AA]'
                       }`}
                     >
                       {option.badge}
                     </span>
                   </div>
 
-                  <p className="text-base md:text-xs leading-[1.45] text-[#52525B] dark:text-[#A1A1AA] break-words">
+                  <p className="text-sm md:text-xs leading-[1.45] text-[#52525B] dark:text-[#A1A1AA] break-words">
                     {option.description}
                   </p>
 
-                  {isBudgetLocked && (
-                    <div className="pt-1 flex items-start gap-2 text-sm md:text-xs leading-[1.4] font-medium text-[#7A5328] dark:text-[#E2B784]">
-                      <Lock className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  {isProLocked && (
+                    <div className="pt-1 flex items-center gap-1.5 text-xs font-medium text-purple-600 dark:text-purple-300">
+                      <Crown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span className="break-words">{BUDGET_UPGRADE_REQUIRED_MESSAGE}</span>
                     </div>
                   )}
@@ -108,14 +118,14 @@ export function ModelPicker({
                   {isSelected ? (
                     <span
                       aria-label="Selected model"
-                      className="w-7 h-7 sm:w-6 sm:h-6 rounded-lg bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 inline-flex items-center justify-center"
+                      className="w-7 h-7 sm:w-6 sm:h-6 rounded-lg bg-[#16A34A] dark:bg-[#22C55E] text-white dark:text-[#041D0E] inline-flex items-center justify-center"
                     >
-                      <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+                      <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5 stroke-[2.5]" aria-hidden="true" />
                     </span>
-                  ) : isBudgetLocked ? (
+                  ) : isProLocked ? (
                     <span
                       aria-label="Locked on current plan"
-                      className="w-7 h-7 sm:w-6 sm:h-6 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] text-[#52525B] dark:text-[#A1A1AA] inline-flex items-center justify-center"
+                      className="w-7 h-7 sm:w-6 sm:h-6 rounded-lg border border-purple-500/40 bg-purple-500/15 text-purple-600 dark:text-purple-300 inline-flex items-center justify-center"
                     >
                       <Lock className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                     </span>
@@ -127,7 +137,7 @@ export function ModelPicker({
                   )}
                 </div>
               </div>
-            </button>
+            </motion.button>
           );
         })}
       </div>

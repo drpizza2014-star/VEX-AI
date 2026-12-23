@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
   Bell,
-  Camera,
   Check,
   ChevronDown,
   Code2,
   Copy,
   Download,
+  Edit3,
   ExternalLink,
   Heart,
   Lock,
@@ -73,9 +73,20 @@ import type {
 import { CRUST_PLUGINS } from '../plugins/pluginRegistry.ts';
 import { AppSwitcherDropdown } from './AppSwitcherDropdown.tsx';
 import { ApkDownloadBannerButton } from './ApkDownloadBannerButton.tsx';
+import { GeneratedFileCard } from './GeneratedFileCard.tsx';
 import { LiveStatusBadge } from './LiveStatusBadge.tsx';
 import { MessageArrivalText } from './MessageArrivalText.tsx';
 import { ModelPicker } from './ModelPicker.tsx';
+import { VexModelDropdown, VexModelSelectorModal, VexProUpgradeModal } from './VexModelSelector.tsx';
+import { VexModelsAdminModal } from './VexModelsAdminModal.tsx';
+import {
+  classifyVexTaskComplexity,
+  DEFAULT_VEX_MODEL_CONFIGS,
+  estimateVexQuotaCost,
+  formatQuotaPct,
+  type VexModelId,
+  type VexModelsPublicState,
+} from '../lib/vexModels.ts';
 import { PrivatePhotoImg } from './PrivatePhotoImg.tsx';
 import { StaffSettingsModal } from './StaffSettingsModal.tsx';
 import { VexLogoMark } from './VexLogo.tsx';
@@ -144,6 +155,10 @@ interface AssistantViewProps {
   isUpdatingModel?: boolean;
   modelSelectionError?: string | null;
   onSelectModel?: (modelId: CrustModelId) => void;
+  activeVexModelId?: VexModelId;
+  vexModelsState?: VexModelsPublicState | null;
+  onSelectVexModel?: (modelId: VexModelId) => void;
+  onRefreshVexModelsState?: (nextState?: VexModelsPublicState) => void;
   pluginsEnabled?: UserPluginStates;
   isUpdatingPlugin?: boolean;
   onTogglePlugin?: (pluginId: CrustPluginId, enabled: boolean) => void;
@@ -156,10 +171,13 @@ interface AssistantViewProps {
   onSelectThread: (threadId: string) => void;
   onNewThread: () => void;
   onDeleteThread: (threadId: string) => void;
+  onRenameThread?: (threadId: string, nextTitle: string) => void;
   onSelectPreset: (presetId: string) => void;
   onSendMessage: (text: string) => void;
   onStopGeneration?: () => void;
   onRetryLastMessage: () => void;
+  onEditAndResendMessage?: (messageId: string, nextContent: string) => void;
+  onRegenerateMessage?: (assistantMessageId: string) => void;
   onNavigate: (tab: ActiveTab) => void;
   onConfigUpdated: (next: PublicBakeryConfig) => void;
   onOpenContactForm: () => void;
@@ -196,6 +214,10 @@ export function AssistantView({
   isUpdatingModel = false,
   modelSelectionError = null,
   onSelectModel,
+  activeVexModelId = 'vex-flash',
+  vexModelsState = null,
+  onSelectVexModel,
+  onRefreshVexModelsState,
   pluginsEnabled,
   isUpdatingPlugin = false,
   onTogglePlugin,
@@ -208,10 +230,13 @@ export function AssistantView({
   onSelectThread,
   onNewThread,
   onDeleteThread,
+  onRenameThread,
   onSelectPreset,
   onSendMessage,
   onStopGeneration,
   onRetryLastMessage,
+  onEditAndResendMessage,
+  onRegenerateMessage,
   onNavigate,
   onConfigUpdated,
   onOpenContactForm,
@@ -255,14 +280,36 @@ export function AssistantView({
   const isComposerGated = needsVerification || isOutOfTokens;
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [toolsSheetOpen, setToolsSheetOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [editingThreadId, setEditingThreadId] = useState<string | null>(null);
+  const [editingThreadTitle, setEditingThreadTitle] = useState('');
   const [hoursCardOpen, setHoursCardOpen] = useState(false);
   const [staffSettingsOpen, setStaffSettingsOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [vexModelModalOpen, setVexModelModalOpen] = useState(false);
+  const [vexAdminModalOpen, setVexAdminModalOpen] = useState(false);
+  const [proUpgradeModalOpen, setProUpgradeModalOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [isTipCardOpen, setIsTipCardOpen] = useState(false);
   const [introExpanded, setIntroExpanded] = useState(false);
+  const activeVexModelConfig = useMemo(() => {
+    const found = vexModelsState?.models.find((m) => m.id === activeVexModelId);
+    return found ?? DEFAULT_VEX_MODEL_CONFIGS[activeVexModelId];
+  }, [vexModelsState, activeVexModelId]);
+  const activeVexBalance = vexModelsState?.balances[activeVexModelId] ?? null;
+  const activeVexProLocked =
+    activeVexModelConfig.requiredPlan === 'pro' &&
+    vexModelsState !== null &&
+    !vexModelsState.hasProAccess;
+  const activeVexEstimate = useMemo(() => {
+    const classified = classifyVexTaskComplexity({
+      text: draft,
+      hasPhotos: pendingPhotos.length > 0,
+      historyCount: messages.length,
+    });
+    const cost = estimateVexQuotaCost(activeVexModelConfig, classified.complexity);
+    return { ...classified, ...cost };
+  }, [activeVexModelConfig, draft, messages.length, pendingPhotos.length]);
   const activeModelOption = useMemo(
     () => getCrustModelOption(selectedModelId),
     [selectedModelId]
@@ -305,6 +352,10 @@ export function AssistantView({
 
   const [tipCopied, setTipCopied] = useState(false);
   const [copiedPromptMsgId, setCopiedPromptMsgId] = useState<string | null>(null);
+  const [copiedAiMsgId, setCopiedAiMsgId] = useState<string | null>(null);
+  const [editingUserMsgId, setEditingUserMsgId] = useState<string | null>(null);
+  const [editingUserMsgText, setEditingUserMsgText] = useState('');
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [qrLoadFailed, setQrLoadFailed] = useState(false);
   const [mascotActivityTick, setMascotActivityTick] = useState(0);
   const mascotMountRef = useRef(false);
@@ -312,7 +363,6 @@ export function AssistantView({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const messagesContainerRef = useRef<HTMLElement | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
@@ -359,6 +409,36 @@ export function AssistantView({
     const timer = window.setTimeout(() => setCopiedPromptMsgId(null), 2000);
     return () => window.clearTimeout(timer);
   }, [copiedPromptMsgId]);
+
+  useEffect(() => {
+    if (!copiedAiMsgId) return;
+    const timer = window.setTimeout(() => setCopiedAiMsgId(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copiedAiMsgId]);
+
+  const handleCopyMessageText = async (messageId: string, content: string) => {
+    const clean = content.trim();
+    if (!clean) return;
+    try {
+      await navigator.clipboard.writeText(clean);
+      setCopiedAiMsgId(messageId);
+    } catch {
+      try {
+        const el = document.createElement('textarea');
+        el.value = clean;
+        el.setAttribute('readonly', '');
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+        setCopiedAiMsgId(messageId);
+      } catch {
+        // Ignore clipboard errors in restricted environments
+      }
+    }
+  };
 
   const handleCopyPromptText = async (messageId: string, content: string) => {
     const promptText = extractPromptCodeBlock(content);
@@ -478,6 +558,18 @@ export function AssistantView({
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     isNearBottomRef.current = distanceFromBottom <= 80;
+    setShowScrollToBottom(distanceFromBottom > 140);
+  };
+
+  const scrollToLatestMessage = () => {
+    const el = messagesContainerRef.current;
+    isNearBottomRef.current = true;
+    setShowScrollToBottom(false);
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: isFullMotion ? 'smooth' : 'auto' });
+    } else {
+      threadEndRef.current?.scrollIntoView({ behavior: isFullMotion ? 'smooth' : 'auto' });
+    }
   };
 
   useEffect(() => {
@@ -522,7 +614,6 @@ export function AssistantView({
     if ((!trimmed && pendingPhotos.length === 0) || isLoading || isUploadingPhoto || isChatLocked || isComposerGated) {
       return;
     }
-    setToolsSheetOpen(false);
     onSendMessage(trimmed || 'Please help me check this photo.');
   };
 
@@ -693,44 +784,98 @@ export function AssistantView({
                       transition={{ ...appearTransition, delay: effectiveMotion === 'off' ? 0 : delay }}
                       className="group relative flex items-center"
                     >
-                      <motion.button
-                        type="button"
-                        whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                        transition={microTransition}
-                        onClick={() => {
-                          onSelectThread(thread.id);
-                          setMobileSidebarOpen(false);
-                        }}
-                        className={`relative w-full min-h-[44px] pl-3 pr-11 py-2 rounded-xl text-left text-sm truncate cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-text)] ${
-                          isActive
-                            ? 'text-zinc-950 dark:text-white font-medium'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white'
-                        }`}
-                      >
-                        {isActive && (
-                          <motion.span
-                            layoutId={isFullMotion ? 'sidebar-active-thread' : undefined}
-                            transition={navTransition}
-                            aria-hidden="true"
-                            className="absolute inset-0 rounded-xl bg-zinc-200/80 dark:bg-zinc-800/90 -z-10"
-                          />
-                        )}
-                        <span className="relative z-10">{thread.title}</span>
-                      </motion.button>
-                      {threads.length > 1 && (
-                        <motion.button
-                          type="button"
-                          whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                          transition={microTransition}
-                          aria-label={`Delete conversation ${thread.title}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteThread(thread.id);
+                      {editingThreadId === thread.id ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const trimmedTitle = editingThreadTitle.trim();
+                            if (trimmedTitle && onRenameThread) {
+                              onRenameThread(thread.id, trimmedTitle);
+                            }
+                            setEditingThreadId(null);
                           }}
-                          className="absolute right-1 min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center text-zinc-500 dark:text-zinc-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 hover:text-red-500 cursor-pointer z-20"
+                          className="w-full flex items-center gap-1 px-1 py-1"
                         >
-                          <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" aria-hidden="true" />
-                        </motion.button>
+                          <input
+                            type="text"
+                            value={editingThreadTitle}
+                            onChange={(e) => setEditingThreadTitle(e.target.value)}
+                            autoFocus
+                            maxLength={80}
+                            aria-label="Rename conversation"
+                            className="flex-1 min-w-0 min-h-[34px] rounded-lg bg-zinc-900 border border-zinc-600 px-2 text-xs text-white focus:outline-none"
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') setEditingThreadId(null);
+                            }}
+                          />
+                          <button
+                            type="submit"
+                            aria-label="Save conversation title"
+                            className="min-w-[30px] min-h-[30px] rounded-lg bg-white text-zinc-950 inline-flex items-center justify-center cursor-pointer shrink-0"
+                          >
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <motion.button
+                            type="button"
+                            whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
+                            transition={microTransition}
+                            onClick={() => {
+                              onSelectThread(thread.id);
+                              setMobileSidebarOpen(false);
+                            }}
+                            className={`relative w-full min-h-[44px] pl-3 ${
+                              onRenameThread ? 'pr-[76px]' : 'pr-11'
+                            } py-2 rounded-xl text-left text-sm truncate cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-text)] ${
+                              isActive
+                                ? 'text-zinc-950 dark:text-white font-medium'
+                                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white'
+                            }`}
+                          >
+                            {isActive && (
+                              <motion.span
+                                layoutId={isFullMotion ? 'sidebar-active-thread' : undefined}
+                                transition={navTransition}
+                                aria-hidden="true"
+                                className="absolute inset-0 rounded-xl bg-zinc-200/80 dark:bg-zinc-800/90 -z-10"
+                              />
+                            )}
+                            <span className="relative z-10">{thread.title}</span>
+                          </motion.button>
+                          {onRenameThread && (
+                            <button
+                              type="button"
+                              aria-label={`Rename conversation ${thread.title}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingThreadId(thread.id);
+                                setEditingThreadTitle(thread.title);
+                              }}
+                              className={`absolute ${
+                                threads.length > 1 ? 'right-9' : 'right-1'
+                              } min-h-[36px] min-w-[32px] rounded-lg flex items-center justify-center text-zinc-500 dark:text-zinc-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 hover:text-zinc-950 dark:hover:text-white cursor-pointer z-20`}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                          {threads.length > 1 && (
+                            <motion.button
+                              type="button"
+                              whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
+                              transition={microTransition}
+                              aria-label={`Delete conversation ${thread.title}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteThread(thread.id);
+                              }}
+                              className="absolute right-1 min-h-[40px] min-w-[34px] rounded-lg flex items-center justify-center text-zinc-500 dark:text-zinc-400 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 hover:text-red-500 cursor-pointer z-20"
+                            >
+                              <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" aria-hidden="true" />
+                            </motion.button>
+                          )}
+                        </>
                       )}
                     </motion.li>
                   );
@@ -875,15 +1020,13 @@ export function AssistantView({
             type="button"
             onClick={() => {
               setMobileSidebarOpen(false);
-              setModelPickerOpen(true);
+              setVexModelModalOpen(true);
             }}
-            className="sm:hidden w-full min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center justify-between gap-2 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+            className="sm:hidden w-full min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center justify-between gap-2 hover:border-[#22C55E]/50 cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {activeProviderMeta.shortLabel} · {activeModelOption.headerLabel}
-              </span>
+              <Sparkles className="w-3.5 h-3.5 text-[#22C55E] dark:text-[#4ADE80] shrink-0" aria-hidden="true" />
+              <span className="truncate">{activeVexModelConfig.name}</span>
             </span>
             <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />
           </button>
@@ -910,18 +1053,6 @@ export function AssistantView({
           >
             <Code2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>VEX Code Editor</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMobileSidebarOpen(false);
-              onNavigate('images');
-            }}
-            className="w-full min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center gap-2 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-          >
-            <ImageIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Image Generator</span>
           </button>
         </div>
 
@@ -1021,16 +1152,16 @@ export function AssistantView({
               <div className="hidden sm:flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setModelPickerOpen(true)}
-                  aria-label={`Active provider: ${activeProviderMeta.name}. Change provider or model`}
+                  onClick={() => setVexModelModalOpen(true)}
+                  aria-label={`Active model: ${activeVexModelConfig.name}. Switch model or view quota`}
                   className="min-h-[40px] md:min-h-0 py-0.5 md:py-0 inline-flex items-center gap-1.5 text-sm md:text-xs leading-snug md:leading-tight font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] cursor-pointer text-left max-w-full min-w-0"
                 >
-                  <span className="truncate whitespace-nowrap">
-                    {activeProviderMeta.shortLabel}
+                  <span className="truncate whitespace-nowrap font-semibold text-zinc-900 dark:text-zinc-100">
+                    {activeVexModelConfig.name}
                   </span>
                   <span aria-hidden="true" className="hidden sm:inline opacity-40">·</span>
-                  <span className="hidden sm:inline truncate whitespace-nowrap">
-                    {activeModelOption.headerLabel}
+                  <span className="hidden sm:inline truncate whitespace-nowrap tabular-nums">
+                    {activeVexBalance ? formatQuotaPct(activeVexBalance.remainingBps) : '100%'} left
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" aria-hidden="true" />
                 </button>
@@ -1275,15 +1406,18 @@ export function AssistantView({
                   !activeConfig.GREETING.includes('Hearth & Crust') &&
                   activeConfig.GREETING.trim() !== 'Gemini. Helium. Speed.'
                     ? activeConfig.GREETING
-                    : assistantName}
+                    : 'Your AI. Your intelligence. Your VEX.'}
                 </motion.h2>
-                <div className="mx-auto md:max-w-[52ch] space-y-1">
+                <div className="mx-auto md:max-w-[52ch] space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#16A34A] dark:text-[#4ADE80]">
+                    Your AI. Your intelligence. Your VEX.
+                  </p>
                   <p
                     className={`text-sm sm:text-base leading-relaxed text-zinc-600 dark:text-zinc-400 ${
                       introExpanded ? '' : 'line-clamp-2 sm:line-clamp-none'
                     }`}
                   >
-                    Link Finder, Code Generator, Code Words, and fast direct answers with {assistantName}.
+                    Code generation, structured reasoning, VEX Drive workspace files, and instant answers.
                   </p>
                 </div>
 
@@ -1361,31 +1495,85 @@ export function AssistantView({
                       }
                       animate={{ opacity: 1, y: 0 }}
                       transition={navTransition}
-                      className="flex justify-end vex-msg-enter"
+                      className="group flex flex-col items-end gap-1.5 vex-msg-enter"
                     >
-                      <div className="w-fit max-w-[88%] md:max-w-[78%] rounded-2xl rounded-br-sm bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 px-4 py-3 text-[0.96875rem] leading-[1.5] space-y-2 break-words">
-                        {msg.attachedPhotos && msg.attachedPhotos.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {msg.attachedPhotos.map((photo) => (
-                              <PrivatePhotoImg
-                                key={photo.id}
-                                url={photo.url}
-                                alt={photo.name || 'Uploaded photo'}
-                                authToken={authToken}
-                                className="w-28 h-28 object-cover rounded-xl border border-zinc-700 dark:border-zinc-300"
-                              />
-                            ))}
+                      {editingUserMsgId === msg.id ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const trimmed = editingUserMsgText.trim();
+                            if (!trimmed || isLoading) return;
+                            setEditingUserMsgId(null);
+                            onEditAndResendMessage?.(msg.id, trimmed);
+                          }}
+                          className="w-full max-w-[92%] md:max-w-[82%] rounded-2xl border border-[#22C55E]/50 bg-zinc-950 dark:bg-[#111113] p-3.5 space-y-2.5"
+                        >
+                          <textarea
+                            value={editingUserMsgText}
+                            onChange={(e) => setEditingUserMsgText(e.target.value)}
+                            rows={3}
+                            autoFocus
+                            aria-label="Edit message"
+                            className="w-full rounded-xl bg-zinc-900 border border-zinc-700 p-2.5 text-sm text-white focus:outline-none focus:border-[#22C55E]"
+                          />
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingUserMsgId(null)}
+                              className="min-h-[34px] px-3 rounded-lg border border-zinc-700 text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={!editingUserMsgText.trim() || isLoading}
+                              className="min-h-[34px] px-3.5 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-[#052E16] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              Save &amp; Resend
+                            </button>
                           </div>
-                        )}
-                        {msg.content && (
-                          <div className="whitespace-pre-wrap break-words">{msg.content}</div>
-                        )}
-                      </div>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="w-fit max-w-[88%] md:max-w-[78%] rounded-2xl rounded-br-sm bg-zinc-900 text-white dark:bg-[#161619] dark:text-zinc-100 border border-zinc-800 dark:border-[#22C55E]/25 px-4 py-3 text-[0.96875rem] leading-[1.5] space-y-2 break-words shadow-sm">
+                            {msg.attachedPhotos && msg.attachedPhotos.length > 0 && (
+                              <div className="flex flex-wrap gap-2">
+                                {msg.attachedPhotos.map((photo) => (
+                                  <PrivatePhotoImg
+                                    key={photo.id}
+                                    url={photo.url}
+                                    alt={photo.name || 'Uploaded photo'}
+                                    authToken={authToken}
+                                    className="w-28 h-28 object-cover rounded-xl border border-zinc-700"
+                                  />
+                                ))}
+                              </div>
+                            )}
+                            {msg.content && (
+                              <div className="whitespace-pre-wrap break-words">{msg.content}</div>
+                            )}
+                          </div>
+                          {onEditAndResendMessage && !isLoading && !isChatLocked && msg.content.trim().length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingUserMsgId(msg.id);
+                                setEditingUserMsgText(msg.content);
+                              }}
+                              aria-label="Edit and resend message"
+                              className="opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-[#16A34A] dark:hover:text-[#4ADE80] inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer"
+                            >
+                              <Edit3 className="w-3 h-3" aria-hidden="true" />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                        </>
+                      )}
                     </motion.div>
                   ) : (
                     <article
                       key={msg.id}
-                      className="vex-msg-enter w-full max-w-[96%] md:max-w-[88%] rounded-2xl bg-zinc-100 dark:bg-[#131316] border border-zinc-200 dark:border-zinc-800/90 p-4 space-y-3 min-w-0"
+                      className="vex-msg-enter w-full max-w-[96%] md:max-w-[88%] rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/90 p-4 space-y-3 min-w-0"
                     >
                       <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
                         <VexLogoMark size={18} />
@@ -1449,11 +1637,6 @@ export function AssistantView({
                               <Download className="w-4 h-4 md:w-3.5 md:h-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
                               <span>Download</span>
                             </motion.button>
-                            {activeConfig.IMAGE_GENERATION_ENABLED && msg.imageQuota && (
-                              <span className="text-xs text-[#52525B] dark:text-[#A1A1AA] tabular-nums">
-                                {msg.imageQuota.remainingToday} / {msg.imageQuota.limitPerDay} images left today
-                              </span>
-                            )}
                           </div>
                         </div>
                       ) : (
@@ -1470,31 +1653,95 @@ export function AssistantView({
                             className="text-base md:text-[0.96875rem] leading-[1.5] md:leading-[1.65] text-[#09090B] dark:text-[#FAFAFA] break-words"
                           />
 
-                          {!msg.isStreaming &&
-                            msg.content.trim().length > 0 &&
-                            (msg.pluginId === 'prompt-maker' || msg.isAutoPrompt) && (
-                              <div className="pt-1 flex flex-wrap items-center gap-2">
+                          {msg.generatedFiles && msg.generatedFiles.length > 0 && (
+                            <div className="pt-1.5 space-y-2.5 max-w-full">
+                              {msg.generatedFiles.map((fileSpec) => (
+                                <GeneratedFileCard
+                                  key={fileSpec.id}
+                                  spec={fileSpec}
+                                  source="chat"
+                                  onRetry={onRetryLastMessage}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {msg.fileBuildError && (
+                            <div className="pt-1.5 rounded-xl border border-red-900/70 bg-red-950/40 p-3 flex flex-wrap items-center justify-between gap-2 max-w-lg">
+                              <p className="text-xs text-red-200 flex-1 min-w-[160px]">
+                                {msg.fileBuildError}
+                              </p>
+                              <button
+                                type="button"
+                                disabled={isLoading}
+                                onClick={onRetryLastMessage}
+                                className="min-h-[36px] px-3 rounded-lg bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                Retry
+                              </button>
+                            </div>
+                          )}
+
+                          {!msg.isStreaming && msg.content.trim().length > 0 && (
+                            <div className="pt-1 flex flex-wrap items-center gap-2">
+                              <motion.button
+                                type="button"
+                                whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
+                                transition={microTransition}
+                                onClick={() => void handleCopyMessageText(msg.id, msg.content)}
+                                className="min-h-[34px] px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0D0D0F] hover:border-[#22C55E]/40 text-xs font-medium text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                {copiedAiMsgId === msg.id ? (
+                                  <>
+                                    <Check className="w-3.5 h-3.5 text-[#16A34A] dark:text-[#4ADE80] shrink-0" aria-hidden="true" />
+                                    <span className="text-[#16A34A] dark:text-[#4ADE80]">Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>Copy</span>
+                                  </>
+                                )}
+                              </motion.button>
+
+                              {onRegenerateMessage && !isChatLocked && (
+                                <motion.button
+                                  type="button"
+                                  disabled={isLoading}
+                                  whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
+                                  transition={microTransition}
+                                  onClick={() => onRegenerateMessage(msg.id)}
+                                  className="min-h-[34px] px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0D0D0F] hover:border-[#22C55E]/40 text-xs font-medium text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span>Regenerate</span>
+                                </motion.button>
+                              )}
+
+                              {(msg.pluginId === 'prompt-maker' || msg.isAutoPrompt) && (
                                 <motion.button
                                   type="button"
                                   whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
                                   transition={microTransition}
                                   onClick={() => void handleCopyPromptText(msg.id, msg.content)}
-                                  className="min-h-[40px] md:min-h-[34px] px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0D0D0F] hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                                  className="min-h-[34px] px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0D0D0F] hover:border-[#22C55E]/40 text-xs font-medium text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                                 >
                                   {copiedPromptMsgId === msg.id ? (
                                     <>
-                                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                                      <Check className="w-3.5 h-3.5 text-[#16A34A] dark:text-[#4ADE80] shrink-0" aria-hidden="true" />
                                       <span>Copied prompt</span>
                                     </>
                                   ) : (
                                     <>
-                                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                      <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#16A34A] dark:text-[#4ADE80]" aria-hidden="true" />
                                       <span>Copy prompt</span>
                                     </>
                                   )}
                                 </motion.button>
-                              </div>
-                            )}
+                              )}
+                            </div>
+                          )}
 
                           {msg.sources && msg.sources.length > 0 && (
                             <p className="text-sm md:text-xs leading-[1.5] md:leading-[1.6] text-[#52525B] dark:text-[#A1A1AA] break-words">
@@ -1586,14 +1833,14 @@ export function AssistantView({
                 )}
 
                 {activeConfig.SHOW_TYPING_INDICATOR && isLoading && !messages.some((m) => m.isStreaming) && (
-                  <div className="vex-msg-enter w-fit rounded-2xl bg-zinc-100 dark:bg-[#131316] border border-zinc-200 dark:border-zinc-800/90 px-4 py-3 space-y-1.5" aria-live="polite" aria-label={`${assistantName} is thinking`}>
+                  <div className="vex-msg-enter w-fit rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/90 px-4 py-3 space-y-1.5" aria-live="polite" aria-label={`${assistantName} is thinking`}>
                     <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
                       <VexLogoMark size={18} />
                       <span className="font-display font-semibold tracking-[0.04em] text-zinc-950 dark:text-white">{assistantName}</span>
                       <span className="inline-flex items-center gap-1 ml-1" aria-hidden="true">
-                        <span className="w-1.5 h-1.5 rounded-full bg-zinc-900 dark:bg-white vex-typing-dot" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-zinc-900 dark:bg-white vex-typing-dot" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-zinc-900 dark:bg-white vex-typing-dot" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] vex-typing-dot" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] vex-typing-dot" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] vex-typing-dot" />
                       </span>
                     </div>
                   </div>
@@ -1604,6 +1851,23 @@ export function AssistantView({
             )}
             </div>
           </main>
+
+          <AnimatePresence>
+            {showScrollToBottom && messages.length > 0 && (
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 6 }}
+                onClick={scrollToLatestMessage}
+                aria-label="Scroll to latest message"
+                className="absolute bottom-3 right-4 sm:right-6 z-20 min-h-[38px] px-3 rounded-xl border border-[#22C55E]/40 bg-[#111113]/95 text-[#4ADE80] shadow-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#161619]"
+              >
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Latest</span>
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Pinned Bottom Rounded Composer */}
@@ -1822,119 +2086,6 @@ export function AssistantView({
               )}
             </AnimatePresence>
 
-            <AnimatePresence>
-              {toolsSheetOpen && (
-                <motion.div
-                  layoutId={isFullMotion ? 'tools-glass-morph' : undefined}
-                  role="dialog"
-                  aria-label="Prompt tools"
-                  initial={
-                    effectiveMotion === 'off'
-                      ? false
-                      : isFullMotion
-                      ? { opacity: 0, scale: 0.94, y: 10, filter: 'blur(6px)' }
-                      : { opacity: 0 }
-                  }
-                  animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
-                  exit={
-                    effectiveMotion === 'off'
-                      ? undefined
-                      : isFullMotion
-                      ? { opacity: 0, scale: 0.95, y: 8, filter: 'blur(4px)' }
-                      : { opacity: 0 }
-                  }
-                  transition={navTransition}
-                  className="liquid-glass mb-2 rounded-2xl p-3 space-y-2"
-                >
-                  <div className="flex items-center justify-between px-2">
-                    <span className="text-xs font-semibold text-[#09090B] dark:text-[#FAFAFA]">
-                      Insert charter test prompt
-                    </span>
-                    <motion.button
-                      type="button"
-                      whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                      transition={microTransition}
-                      onClick={() => setToolsSheetOpen(false)}
-                      aria-label="Close prompt tools"
-                      className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] cursor-pointer"
-                    >
-                      <X className="w-4 h-4" aria-hidden="true" />
-                    </motion.button>
-                  </div>
-                  <div className="space-y-1">
-                    {SCENARIO_PROMPTS.map((item, idx) => (
-                      <motion.button
-                        key={item.label}
-                        type="button"
-                        initial={
-                          effectiveMotion === 'off'
-                            ? false
-                            : isFullMotion
-                            ? { opacity: 0, y: 4 }
-                            : { opacity: 0 }
-                        }
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          ...appearTransition,
-                          delay: effectiveMotion === 'off' ? 0 : getStaggerDelay(idx),
-                        }}
-                        whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                        onClick={() => {
-                          onDraftChange(item.prompt);
-                          setToolsSheetOpen(false);
-                          textareaRef.current?.focus();
-                        }}
-                        className="w-full min-h-[48px] md:min-h-[44px] px-4 md:px-3 rounded-xl text-left text-base md:text-sm text-[#09090B] dark:text-[#FAFAFA] hover:bg-white/80 dark:hover:bg-[#09090B]/80 flex items-center justify-between gap-2 cursor-pointer"
-                      >
-                        <span className="font-medium whitespace-nowrap">{item.label}</span>
-                        <span className="text-xs text-[#52525B] dark:text-[#A1A1AA] truncate md:max-w-[300px]">
-                          {item.prompt}
-                        </span>
-                      </motion.button>
-                    ))}
-                    <motion.button
-                      type="button"
-                      whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                      transition={microTransition}
-                      onClick={() => {
-                        setToolsSheetOpen(false);
-                        onNavigate('images');
-                      }}
-                      className="w-full min-h-[48px] md:min-h-[44px] px-4 md:px-3 rounded-xl text-left text-base md:text-sm text-[#09090B] dark:text-[#FAFAFA] hover:bg-white/80 dark:hover:bg-[#09090B]/80 flex items-center justify-between gap-2 cursor-pointer border-t border-[#E4E4E7]/70 dark:border-[#27272A]/70 mt-1 pt-1"
-                    >
-                      <span className="font-medium inline-flex items-center gap-2 whitespace-nowrap">
-                        <ImageIcon className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
-                        <span>Open Image Generator</span>
-                      </span>
-                      <span className="text-xs text-[#52525B] dark:text-[#A1A1AA] truncate">
-                        Studio
-                      </span>
-                    </motion.button>
-                    {(activeConfig.MAIN_PHONE || activeConfig.ORDER_EMAIL || activeConfig.ADDRESS || charter.publicPhone || charter.publicEmail || charter.storeAddress) && (
-                      <motion.button
-                        type="button"
-                        whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                        transition={microTransition}
-                        onClick={() => {
-                          setToolsSheetOpen(false);
-                          onOpenContactForm();
-                        }}
-                        className="w-full min-h-[48px] md:min-h-[44px] px-4 md:px-3 rounded-xl text-left text-base md:text-sm text-[#09090B] dark:text-[#FAFAFA] hover:bg-white/80 dark:hover:bg-[#09090B]/80 flex items-center justify-between gap-2 cursor-pointer border-t border-[#E4E4E7]/70 dark:border-[#27272A]/70 mt-1 pt-1"
-                      >
-                        <span className="font-medium inline-flex items-center gap-2 whitespace-nowrap">
-                          <MessageSquare className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
-                          <span>Send feedback / contact</span>
-                        </span>
-                        <span className="text-xs text-[#52525B] dark:text-[#A1A1AA] truncate">
-                          Open form
-                        </span>
-                      </motion.button>
-                    )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
             {needsVerification ? (
               <div
                 role="region"
@@ -1990,8 +2141,9 @@ export function AssistantView({
             ) : (
               <form
                 onSubmit={handleSubmit}
-                className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#111113] px-4 py-3 sm:p-2.5 flex flex-col gap-3 sm:gap-2"
+                className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#111113] px-3 py-2.5 sm:p-2.5 flex flex-col gap-2"
               >
+
                 {photoUploadError && (
                   <p role="alert" className="px-2 text-sm sm:text-xs text-[#962B27] dark:text-[#F2B8B5]">
                     {photoUploadError}
@@ -2059,7 +2211,7 @@ export function AssistantView({
                       onClick={() => fileInputRef.current?.click()}
                       aria-label="Attach file"
                       title="Attach file"
-                      className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
+                      className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
                     >
                       <Paperclip className="w-[18px] h-[18px]" aria-hidden="true" />
                     </motion.button>
@@ -2071,19 +2223,6 @@ export function AssistantView({
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
                           multiple
-                          onChange={(e) => {
-                            if (e.target.files && e.target.files.length > 0) {
-                              onUploadPhotos(e.target.files);
-                            }
-                            e.target.value = '';
-                          }}
-                          className="hidden"
-                        />
-                        <input
-                          ref={cameraInputRef}
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
                           onChange={(e) => {
                             if (e.target.files && e.target.files.length > 0) {
                               onUploadPhotos(e.target.files);
@@ -2104,55 +2243,35 @@ export function AssistantView({
                           onClick={() => photoInputRef.current?.click()}
                           aria-label="Attach image from gallery"
                           title="Gallery (JPG, PNG, WebP)"
-                          className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
+                          className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
                         >
                           <ImageIcon className="w-[18px] h-[18px]" aria-hidden="true" />
-                        </motion.button>
-                        <motion.button
-                          type="button"
-                          disabled={
-                            isChatLocked ||
-                            isUploadingPhoto ||
-                            pendingPhotos.length >= (activeConfig.MAX_PHOTOS_PER_MESSAGE ?? 3)
-                          }
-                          whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                          transition={microTransition}
-                          onClick={() => cameraInputRef.current?.click()}
-                          aria-label="Take photo with camera"
-                          title="Camera"
-                          className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
-                        >
-                          <Camera className="w-[18px] h-[18px]" aria-hidden="true" />
                         </motion.button>
                       </>
                     )}
 
-                    {!toolsSheetOpen && (
-                      <motion.button
-                        type="button"
-                        disabled={isChatLocked}
-                        layoutId={isFullMotion ? 'tools-glass-morph' : undefined}
-                        whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                        transition={navTransition}
-                        aria-label="Prompt tools"
-                        aria-expanded={toolsSheetOpen}
-                        onClick={() => setToolsSheetOpen(true)}
-                        className="min-h-[48px] md:min-h-[44px] px-4 md:px-2.5 rounded-xl flex items-center gap-1.5 text-sm md:text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#09090B] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
-                      >
-                        <Sparkles className="w-5 h-5 sm:w-4 sm:h-4" aria-hidden="true" />
-                        <span>Tools</span>
-                      </motion.button>
-                    )}
-
-                    {activeConfig.IMAGE_GENERATION_ENABLED && currentUser?.imageQuota && (
-                      <span
-                        className="hidden sm:inline-block px-2 text-xs text-[#52525B] dark:text-[#A1A1AA] tabular-nums whitespace-nowrap"
-                        aria-label="Remaining daily images"
-                      >
-                        {currentUser.imageQuota.remainingToday}/{currentUser.imageQuota.limitPerDay} images left today
-                      </span>
-                    )}
+                    <VexModelDropdown
+                      state={vexModelsState}
+                      activeModelId={activeVexModelId}
+                      onSelectModel={(id) => onSelectVexModel?.(id)}
+                      onRequestProUpgrade={() => setProUpgradeModalOpen(true)}
+                      disabled={isChatLocked}
+                      onOpenDetails={() => setVexModelModalOpen(true)}
+                      isAdmin={Boolean(vexModelsState?.isAdmin)}
+                      onOpenAdmin={() => setVexAdminModalOpen(true)}
+                    />
                   </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="hidden md:inline-block text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
+                      {!activeVexModelConfig.enabled
+                        ? 'Unavailable'
+                        : activeVexProLocked
+                        ? 'Pro required'
+                        : activeVexEstimate.extraComplexBps > 0
+                        ? `Est. ${formatQuotaPct(activeVexEstimate.costBps)} (+${formatQuotaPct(activeVexEstimate.extraComplexBps)})`
+                        : `Est. ${formatQuotaPct(activeVexEstimate.costBps)}`}
+                    </span>
 
                   {isLoading && onStopGeneration ? (
                     <motion.button
@@ -2183,6 +2302,7 @@ export function AssistantView({
                       <ArrowUp className="w-4 h-4 shrink-0" aria-hidden="true" />
                     </motion.button>
                   )}
+                  </div>
                 </div>
               </form>
             )}
@@ -2265,13 +2385,13 @@ export function AssistantView({
       {/* Model Picker Dialog */}
       <AnimatePresence>
         {modelPickerOpen && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Choose Crust Nova model"
-            onClick={() => setModelPickerOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70"
-          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Choose VEX AI model"
+              onClick={() => setModelPickerOpen(false)}
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70"
+            >
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -2302,7 +2422,7 @@ export function AssistantView({
               {onSelectAiProvider && (
                 <div className="space-y-2 pb-2 border-b border-zinc-200 dark:border-zinc-800">
                   <div className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400">
-                    Fast AI Provider
+                    VEX Engine Speed
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {AI_PROVIDERS.filter((p) => p.id !== 'vex-pro').map((p) => {
@@ -2318,14 +2438,14 @@ export function AssistantView({
                           }}
                           className={`min-h-[48px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
                             active
-                              ? 'border-zinc-950 bg-zinc-950 text-white dark:border-white dark:bg-white dark:text-zinc-950'
+                              ? 'border-[#22C55E] bg-[#22C55E]/10 text-zinc-950 dark:text-white'
                               : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#18181B] text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                           }`}
                         >
                           <div className="text-sm font-semibold">{p.shortLabel}</div>
                           <div
                             className={`text-[11px] font-mono truncate ${
-                              active ? 'opacity-80' : 'text-zinc-500 dark:text-zinc-400'
+                              active ? 'text-[#16A34A] dark:text-[#4ADE80]' : 'text-zinc-500 dark:text-zinc-400'
                             }`}
                           >
                             {p.badge}
@@ -2347,11 +2467,44 @@ export function AssistantView({
                 onSelectModel={(nextId) => {
                   onSelectModel?.(nextId);
                 }}
+                onRequestProUpgrade={() => {
+                  setModelPickerOpen(false);
+                  onNavigate('vex-pro');
+                }}
               />
             </motion.div>
-          </div>
+            </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Three selectable VEX AI Models Modal (FLASH / INTELLIGENCE / TURBO) */}
+      <VexModelSelectorModal
+        open={vexModelModalOpen}
+        onClose={() => setVexModelModalOpen(false)}
+        state={vexModelsState}
+        activeModelId={activeVexModelId}
+        onSelectModel={(nextId) => onSelectVexModel?.(nextId)}
+        onRequestProUpgrade={() => setProUpgradeModalOpen(true)}
+        isAdmin={Boolean(vexModelsState?.isAdmin)}
+        onOpenAdmin={() => setVexAdminModalOpen(true)}
+      />
+
+      {/* Pro Plan Upgrade Popup for locked Vex Turbo */}
+      <VexProUpgradeModal
+        open={proUpgradeModalOpen}
+        onClose={() => setProUpgradeModalOpen(false)}
+        onOpenProPage={() => onNavigate('vex-pro')}
+        onOpenSettings={() => onNavigate('settings')}
+        isSignedIn={Boolean(currentUser)}
+      />
+
+      {/* Admin-only Model Configuration & Quota Control Modal */}
+      <VexModelsAdminModal
+        open={vexAdminModalOpen}
+        onClose={() => setVexAdminModalOpen(false)}
+        authToken={authToken}
+        onSaved={(nextState) => onRefreshVexModelsState?.(nextState)}
+      />
 
       {/* Staff-only Settings Modal (behind STAFF_PIN) */}
       <StaffSettingsModal

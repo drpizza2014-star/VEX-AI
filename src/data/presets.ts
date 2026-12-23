@@ -134,10 +134,10 @@ export const ACCENT_OPTIONS: Array<{
 }> = [
   {
     id: 'graphite',
-    label: 'Obsidian',
-    swatchLight: '#09090B',
-    swatchDark: '#FFFFFF',
-    contrastNote: 'Pure black & white high-contrast VEX AI default',
+    label: 'VEX Electric',
+    swatchLight: '#16A34A',
+    swatchDark: '#22C55E',
+    contrastNote: 'Signature electric green & near-black obsidian VEX AI identity',
   },
   {
     id: 'terracotta',
@@ -257,7 +257,7 @@ Identity: You are VEX AI. Your mission is to make coding, researching, finding l
     (desc.startsWith('[') && audience.startsWith('['));
   const identityLine = isBlankTemplate
     ? `You are VEX AI, ${desc === '[one-sentence description of what it does]' ? '[what it does]' : desc} for ${audience === '[who they are and what they need]' ? '[users]' : audience} (${org}).`
-    : `You are VEX AI ("Gemini. Helium. Speed."), the ${org} assistant that ${desc} for ${audience}.`;
+    : `You are VEX AI ("Your AI. Your intelligence. Your VEX."), the ${org} assistant that ${desc} for ${audience}.`;
 
   return `${identityLine}
 
@@ -266,7 +266,7 @@ Identity: You are VEX AI. Your mission is to make coding, researching, finding l
 ## Replies
 Answer directly with no preamble. Keep replies concise and scannable unless the user asks for detail. Use Markdown cleanly when helpful: fenced code blocks with language tags for code, numbered lists for steps, bullet lists for concise items, and pipe tables for comparing three or more items.
 Use [Title](URL) for verified search source links. Keep any extra suggestion to one short line at the end, and only when it fits.
-Reply in English by default; only mirror Tagalog or Taglish if the customer writes in it first, keeping food names (pandesal, ensaymada, ube bread) in their usual form. Only use the tagline "Gemini. Helium. Speed." naturally in greetings or friendly sign-offs.
+Reply in English by default; only mirror Tagalog or Taglish if the customer writes in it first, keeping food names (pandesal, ensaymada, ube bread) in their usual form. Only use the slogan "Your AI. Your intelligence. Your VEX." naturally in greetings or friendly sign-offs.
 
 ## Tools
 Use tools only when the answer depends on live or account-specific data. Run independent lookups together. If a tool fails or returns nothing useful, say so and offer the next step.

@@ -1,3 +1,5 @@
+import type { GeneratedFileSpec } from './generatedFiles.ts';
+
 export interface CrustCharter {
   id: string;
   presetName: string;
@@ -60,14 +62,34 @@ export interface ChatMessage {
   imagePrompt?: string;
   imageAlt?: string;
   imageQuota?: ImageQuotaInfo;
+  generatedFiles?: GeneratedFileSpec[];
+  fileBuildError?: string;
+  showRawFileCode?: boolean;
+  interrupted?: boolean;
+  finishReason?: string;
+  partialSaved?: boolean;
   isError?: boolean;
   isNew?: boolean;
   isStreaming?: boolean;
 }
 
+export interface SessionMemoryState {
+  instructions: string[];
+  requirements: string[];
+  decisions: string[];
+  generatedFileRefs: string[];
+  pendingTasks: string[];
+  summary: string;
+  updatedAt: string;
+}
+
 export interface ChatThread {
   id: string;
   title: string;
+  titleLocked?: boolean;
+  isTemporaryTitle?: boolean;
+  memory?: SessionMemoryState;
+  createdAt?: string;
   dateGroup: 'Today' | 'Yesterday' | 'Previous 7 Days';
   updatedAt: string;
   messages: ChatMessage[];
@@ -76,19 +98,15 @@ export interface ChatThread {
 export type ActiveTab =
   | 'assistant'
   | 'code'
-  | 'images'
+  | 'workspace'
+  | 'html-studio'
+  | 'video-3d'
+  | 'prompt-engineer'
+  | 'my-files'
+  | 'vex-pro'
   | 'friends'
   | 'settings'
   | 'download';
-
-export type ImageGeneratorCategory =
-  | 'simple'
-  | 'logo'
-  | 'wallpaper'
-  | 'icon'
-  | 'illustration';
-
-export type ImageAspectRatio = '1:1' | '16:9' | '9:16' | '4:3' | '3:4';
 
 export type FriendRequestPolicy = 'everyone' | 'friends_of_friends' | 'nobody';
 export type UsernameSearchPolicy = 'exact_only' | 'partial_allowed' | 'nobody';
@@ -199,6 +217,13 @@ export interface ImageQuotaInfo {
   remainingToday: number;
 }
 
+export type SubscriptionStatus =
+  | 'active'
+  | 'trialing'
+  | 'past_due'
+  | 'canceled'
+  | 'inactive';
+
 export interface AuthUser {
   id: string;
   name: string;
@@ -209,6 +234,11 @@ export interface AuthUser {
   emailVerified?: boolean;
   flaggedForReview?: boolean;
   plan?: AccountPlan;
+  subscriptionStatus?: SubscriptionStatus;
+  subscriptionRenewsAt?: string | null;
+  subscriptionCancelAtPeriodEnd?: boolean;
+  billingInterval?: 'month' | 'year' | null;
+  paymentProvider?: 'stripe' | 'admin' | null;
   selectedModelId?: CrustModelId;
   budgetTokensUsed?: number;
   budgetTokenCap?: number;

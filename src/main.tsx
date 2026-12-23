@@ -85,7 +85,7 @@ function renderFatalMountError(rootEl: HTMLElement, rawError: unknown) {
   box.style.cssText =
     'max-width:45rem;width:100%;background:#FCFBF7;border:1px solid #DFDCCA;border-radius:1rem;padding:1.25rem;box-sizing:border-box;';
   const heading = document.createElement('h1');
-  heading.textContent = 'Crust AI could not load';
+  heading.textContent = 'VEX AI could not load';
   heading.style.cssText = 'margin:0 0 0.5rem 0;font-size:1.125rem;font-weight:600;';
   const detail = document.createElement('p');
   detail.textContent =

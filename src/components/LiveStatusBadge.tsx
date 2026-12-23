@@ -144,21 +144,21 @@ export function LiveStatusBadge({ variant = 'compact', className = '' }: LiveSta
 
       <div className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#52525B] dark:text-[#A1A1AA]">
         <span>
-          Gemini:{' '}
-          <strong className={geminiAvailable ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}>
-            {geminiAvailable ? 'Active' : 'Offline'}
+          VEX Intelligence:{' '}
+          <strong className={geminiAvailable ? 'text-emerald-700 dark:text-[#4ADE80]' : 'text-red-700 dark:text-red-400'}>
+            {geminiAvailable ? 'Ready' : 'Offline'}
           </strong>
         </span>
         <span>
-          Helium:{' '}
-          <strong className={heliumAvailable ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}>
-            {heliumAvailable ? 'Active' : 'Offline'}
+          VEX Flash:{' '}
+          <strong className={heliumAvailable ? 'text-emerald-700 dark:text-[#4ADE80]' : 'text-red-700 dark:text-red-400'}>
+            {heliumAvailable ? 'Ready' : 'Offline'}
           </strong>
         </span>
         <span>
-          OpenAI:{' '}
-          <strong className={openaiAvailable ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-600 dark:text-zinc-400'}>
-            {openaiAvailable ? 'Active' : 'Standby'}
+          VEX Turbo:{' '}
+          <strong className={openaiAvailable ? 'text-emerald-700 dark:text-[#4ADE80]' : 'text-zinc-600 dark:text-zinc-400'}>
+            {openaiAvailable ? 'Ready' : 'Standby'}
           </strong>
         </span>
       </div>

@@ -8,6 +8,7 @@ import {
   REDUCED_MOTION_TRANSITION,
 } from '../motion/motionTokens.ts';
 import { parseChatLinkSegments } from '../lib/chatLinks.ts';
+import { tokenizeCodeForHighlight } from '../lib/codeHighlight.ts';
 
 interface MessageArrivalTextProps {
   text: string;
@@ -50,23 +51,27 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   };
 
   const displayLang = language.trim() || 'code';
+  const highlightedTokens = React.useMemo(
+    () => tokenizeCodeForHighlight(code, displayLang),
+    [code, displayLang]
+  );
 
   return (
-    <div className="my-2.5 w-full max-w-full overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950 text-zinc-100">
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-zinc-800 bg-zinc-900/90">
-        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-zinc-400 truncate">
+    <div className="my-2.5 w-full max-w-full overflow-hidden rounded-xl border border-zinc-800 bg-[#09090B] text-zinc-100">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-zinc-800 bg-[#111113]">
+        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#4ADE80] truncate">
           {displayLang}
         </span>
         <button
           type="button"
           onClick={handleCopy}
           aria-label={`Copy ${displayLang} code`}
-          className="min-h-[30px] px-2.5 rounded-lg border border-zinc-700/80 bg-zinc-800/80 hover:bg-zinc-700 text-[11px] font-medium text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+          className="min-h-[30px] px-2.5 rounded-lg border border-zinc-700/80 bg-zinc-900 hover:bg-zinc-800 text-[11px] font-medium text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
         >
           {copied ? (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-              <span>Copied</span>
+              <Check className="w-3.5 h-3.5 text-[#4ADE80] shrink-0" aria-hidden="true" />
+              <span className="text-[#4ADE80]">Copied</span>
             </>
           ) : (
             <>
@@ -77,7 +82,13 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
         </button>
       </div>
       <pre className="overflow-x-auto p-3.5 font-mono text-[13px] leading-[1.6] text-zinc-100 whitespace-pre">
-        <code>{code}</code>
+        <code>
+          {highlightedTokens.map((tok, idx) => (
+            <span key={idx} className={tok.className}>
+              {tok.text}
+            </span>
+          ))}
+        </code>
       </pre>
     </div>
   );
@@ -93,7 +104,7 @@ function renderLinks(text: string, keyPrefix: string): React.ReactNode {
         href={seg.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="underline underline-offset-2 text-zinc-950 dark:text-white decoration-zinc-400 dark:decoration-zinc-500 hover:decoration-zinc-950 dark:hover:decoration-white break-all sm:break-words"
+        className="underline underline-offset-2 text-[#16A34A] dark:text-[#4ADE80] decoration-[#22C55E]/50 hover:decoration-[#22C55E] break-all sm:break-words"
       >
         {seg.label}
       </a>
@@ -305,7 +316,7 @@ function renderMarkdownBlocks(blockText: string, keyPrefix: string): React.React
       elements.push(
         <blockquote
           key={`${keyPrefix}-bq-${i}`}
-          className="my-2 border-l-2 border-zinc-400 dark:border-zinc-600 pl-3.5 text-zinc-700 dark:text-zinc-300 space-y-1"
+          className="my-2 border-l-2 border-[#22C55E]/60 pl-3.5 text-zinc-700 dark:text-zinc-300 space-y-1"
         >
           {quoteLines.map((ql, qIdx) => (
             <p key={qIdx}>{renderInlineMarkdown(ql, `${keyPrefix}-bq-${i}-${qIdx}`)}</p>
@@ -456,7 +467,15 @@ export function MessageArrivalText({
         />
       )}
 
-      <div className="relative min-w-0 leading-[1.6]">{renderFormattedContent(text)}</div>
+      <div className="relative min-w-0 leading-[1.6]">
+        {renderFormattedContent(text)}
+        {isStreaming && (
+          <span
+            aria-hidden="true"
+            className="inline-block w-2 h-4 ml-1 align-middle rounded-xs bg-[#22C55E] animate-pulse"
+          />
+        )}
+      </div>
     </motion.div>
   );
 }

@@ -11,15 +11,48 @@ import {
 import { DownloadApkView } from './components/DownloadApkView.tsx';
 import { FriendsView } from './components/FriendsView.tsx';
 import { HostedAccessNotice } from './components/HostedAccessNotice.tsx';
-import { ImageGeneratorView } from './components/ImageGeneratorView.tsx';
 import { MobileBottomNav } from './components/MobileBottomNav.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { TopNav } from './components/TopNav.tsx';
 import { VexCodeView } from './components/VexCodeView.tsx';
+import { VexHtmlStudioView } from './components/VexHtmlStudioView.tsx';
+import { PromptEngineerView } from './components/PromptEngineerView.tsx';
+import { MyFilesView } from './components/MyFilesView.tsx';
+import { Video3DView } from './components/Video3DView.tsx';
+import { VexWorkspaceHubView } from './components/VexWorkspaceHubView.tsx';
+import { VexProView } from './components/VexProView.tsx';
+import {
+  hasProModelAccess,
+  normalizeVexModelId,
+  type VexModelBalance,
+  type VexModelId,
+  type VexModelsPublicState,
+  type VexQuotaLedgerEntry,
+} from './lib/vexModels.ts';
+import { buildProjectMemoryPromptBlock, getActiveProject } from './lib/projectMemoryStore.ts';
+import { recordDiagnosticEvent } from './lib/performanceMonitor.ts';
+import { saveSessionCheckpoint } from './lib/sessionCheckpointStore.ts';
+import {
+  createStableSessionId,
+  deduplicateSessionMessages,
+  DEFAULT_TEMP_TITLE,
+  extractSessionMemory,
+  formatSessionMemoryForPrompt,
+  generateSmartSessionTitle,
+  migrateLegacyThread,
+} from './lib/smartSessionManager.ts';
+import {
+  detect3DVideoRequest,
+  detectFileCreationRequest,
+  detectUnsupportedMediaRequest,
+  parseStructuredFilesFromReply,
+  stripPendingFileBlockForStreaming,
+  UNSUPPORTED_MEDIA_ONE_LINER,
+  userAskedForRawCode,
+} from './lib/fileProtocol.ts';
 import {
   BUDGET_UPGRADE_REQUIRED_MESSAGE,
   DEFAULT_BAKERY_CONFIG,
-  detectImageRequest,
   hasPlanAccess,
   normalizeFreeModelId,
   toPublicBakeryConfig,
@@ -86,7 +119,7 @@ import type {
 
 const THREADS_LOCAL_KEY = 'crust-ai-threads-v1';
 const THREADS_SESSION_KEY = 'crust-ai-session-threads-v1';
-const MAX_RETRY_ATTEMPTS = 1;
+const MAX_RETRY_ATTEMPTS = 3;
 const FRIENDLY_BUSY_MESSAGE =
   'VEX AI is busy, try again in a minute.';
 
@@ -202,31 +235,35 @@ const INITIAL_THREADS: ChatThread[] = [
 
 function loadInitialThreads(persistAcrossSessions = false): ChatThread[] {
   try {
-    const storage = persistAcrossSessions ? window.localStorage : window.sessionStorage;
-    const key = persistAcrossSessions ? THREADS_LOCAL_KEY : THREADS_SESSION_KEY;
-    if (!persistAcrossSessions) {
-      window.localStorage.removeItem(THREADS_LOCAL_KEY);
-    }
-    const raw = storage.getItem(key);
-    if (!raw) return INITIAL_THREADS;
+    // Always migrate & preserve existing history across both storage keys so no conversation is ever lost
+    const localRaw = window.localStorage.getItem(THREADS_LOCAL_KEY);
+    const sessionRaw = window.sessionStorage.getItem(THREADS_SESSION_KEY);
+    const raw = persistAcrossSessions
+      ? localRaw || sessionRaw
+      : sessionRaw || localRaw;
+    if (!raw) return INITIAL_THREADS.map(migrateLegacyThread);
     const parsed = JSON.parse(raw) as ChatThread[];
-    if (!Array.isArray(parsed) || parsed.length === 0) return INITIAL_THREADS;
-    return parsed.map((t) => ({
-      ...t,
-      messages: t.messages.map((m) => {
-        const maybeModel = (m as ChatMessage & { model?: string }).model;
-        return {
-          ...m,
-          ...(typeof maybeModel === 'string'
-            ? { model: normalizeFreeModelId(maybeModel) }
-            : {}),
-          isNew: false,
-          isStreaming: false,
-        };
-      }),
-    }));
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return INITIAL_THREADS.map(migrateLegacyThread);
+    }
+    return parsed.map((t) =>
+      migrateLegacyThread({
+        ...t,
+        messages: (Array.isArray(t.messages) ? t.messages : []).map((m) => {
+          const maybeModel = (m as ChatMessage & { model?: string }).model;
+          return {
+            ...m,
+            ...(typeof maybeModel === 'string'
+              ? { model: normalizeFreeModelId(maybeModel) }
+              : {}),
+            isNew: false,
+            isStreaming: false,
+          };
+        }),
+      })
+    );
   } catch {
-    return INITIAL_THREADS;
+    return INITIAL_THREADS.map(migrateLegacyThread);
   }
 }
 
@@ -238,26 +275,31 @@ function CrustWorkspace() {
     typeof window !== 'undefined' &&
     /^\/download(?:-apk)?\/?$/i.test(window.location.pathname) &&
     !isRunningInsideInstalledApp();
-  const isInitialImagesRoute =
-    typeof window !== 'undefined' && /^\/images\/?$/i.test(window.location.pathname);
   const isInitialFriendsRoute =
     typeof window !== 'undefined' && /^\/friends\/?$/i.test(window.location.pathname);
   const isInitialCodeRoute =
     typeof window !== 'undefined' && /^\/code\/?$/i.test(window.location.pathname);
+  const isInitialProRoute =
+    typeof window !== 'undefined' && /^\/pro\/?$/i.test(window.location.pathname);
+  const isInitialDriveRoute =
+    typeof window !== 'undefined' && /^\/(?:drive|my-files)\/?$/i.test(window.location.pathname);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(
-    isInitialDownloadRoute
+    isInitialProRoute
+      ? 'vex-pro'
+      : isInitialDriveRoute
+      ? 'my-files'
+      : isInitialDownloadRoute
       ? 'download'
       : isInitialCodeRoute
       ? 'code'
-      : isInitialImagesRoute
-      ? 'images'
       : isInitialFriendsRoute
       ? 'friends'
       : 'assistant'
   );
   const [previousTab, setPreviousTab] = useState<ActiveTab>('assistant');
   const [openHistorySignal, setOpenHistorySignal] = useState(0);
+  const [video3dInitialPrompt, setVideo3dInitialPrompt] = useState('');
   const [charter, setCharter] = useState<CrustCharter>(CRUST_PRESETS[0]);
   const [bakeryConfig, setBakeryConfig] = useState<PublicBakeryConfig>(() =>
     toPublicBakeryConfig(DEFAULT_BAKERY_CONFIG)
@@ -305,6 +347,50 @@ function CrustWorkspace() {
     };
   }, []);
 
+  // Three selectable VEX AI models (FLASH, INTELLIGENCE, TURBO) with independent quotas
+  const [activeVexModelId, setActiveVexModelId] = useState<VexModelId>(() => {
+    try {
+      const saved = normalizeVexModelId(window.localStorage.getItem('vex-active-model-v1'));
+      // Never start on Pro-only Vex Turbo until backend verifies active Pro access
+      return saved === 'vex-turbo' ? 'vex-flash' : saved;
+    } catch {
+      return 'vex-flash';
+    }
+  });
+  const [vexModelsState, setVexModelsState] = useState<VexModelsPublicState | null>(null);
+  const vexClientIdRef = useRef<string>('');
+
+  const getOrCreateVexClientId = useCallback((): string => {
+    if (vexClientIdRef.current) return vexClientIdRef.current;
+    try {
+      const existing = window.localStorage.getItem('vex-client-device-id-v1');
+      if (existing && existing.length >= 8) {
+        vexClientIdRef.current = existing;
+        return existing;
+      }
+      const next = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem('vex-client-device-id-v1', next);
+      vexClientIdRef.current = next;
+      return next;
+    } catch {
+      return 'dev_local_session';
+    }
+  }, []);
+
+  const handleSelectVexModel = useCallback((nextId: VexModelId) => {
+    const targetConfig = vexModelsState?.models.find((m) => m.id === nextId);
+    const requiresPro = targetConfig ? targetConfig.requiredPlan === 'pro' : nextId === 'vex-turbo';
+    if (requiresPro && !vexModelsState?.hasProAccess) {
+      return;
+    }
+    setActiveVexModelId(nextId);
+    try {
+      window.localStorage.setItem('vex-active-model-v1', nextId);
+    } catch {
+      // ignore storage errors
+    }
+  }, [vexModelsState]);
+
   const [pendingPhotos, setPendingPhotos] = useState<ChatPhotoAttachment[]>([]);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoUploadError, setPhotoUploadError] = useState<string | null>(null);
@@ -327,6 +413,42 @@ function CrustWorkspace() {
   const [authToken, setAuthToken] = useState<string | null>(null);
   const authTokenRef = useRef<string | null>(null);
   authTokenRef.current = authToken;
+  const refreshVexModelsState = useCallback(async () => {
+    try {
+      const res = await fetch(apiUrl('/api/vex-models/state'), {
+        credentials: 'include',
+        headers: crustAuthHeaders({
+          'x-vex-client-id': getOrCreateVexClientId(),
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as VexModelsPublicState;
+      if (data && Array.isArray(data.models) && data.balances) {
+        setVexModelsState(data);
+        if (!data.hasProAccess) {
+          setActiveVexModelId((current) => {
+            const currentCfg = data.models.find((m) => m.id === current);
+            if (currentCfg?.requiredPlan === 'pro' || current === 'vex-turbo') {
+              try {
+                window.localStorage.setItem('vex-active-model-v1', 'vex-flash');
+              } catch {
+                // ignore storage errors
+              }
+              return 'vex-flash';
+            }
+            return current;
+          });
+        }
+      }
+    } catch {
+      // Keep previous state gracefully
+    }
+  }, [authToken, getOrCreateVexClientId]);
+
+  useEffect(() => {
+    void refreshVexModelsState();
+  }, [refreshVexModelsState, currentUser?.id]);
   const [tokenBalance, setTokenBalance] = useState<TokenBalanceInfo | null>(null);
   const [isUpdatingModel, setIsUpdatingModel] = useState(false);
   const [modelSelectionError, setModelSelectionError] = useState<string | null>(null);
@@ -347,7 +469,6 @@ function CrustWorkspace() {
   const [apiRetryTrigger, setApiRetryTrigger] = useState(0);
   const sentCharterHashRef = useRef<string | null>(null);
   const threadSummaryRef = useRef<Record<string, string>>({});
-  const pendingImageClarificationRef = useRef<Record<string, boolean>>({});
   const historyLoadedForUserRef = useRef<string | null>(null);
   const syncInFlightRef = useRef(false);
   const hasLoadedConfigRef = useRef(false);
@@ -575,13 +696,9 @@ function CrustWorkspace() {
           .filter((m) => !(m.isStreaming && m.imagePrompt && !m.imageUrl))
           .map(({ isNew: _isNew, isStreaming: _isStreaming, ...rest }) => rest),
       }));
-      const persist = Boolean(bakeryConfig.PERSIST_CUSTOMER_MEMORY);
-      if (persist) {
-        window.localStorage.setItem(THREADS_LOCAL_KEY, JSON.stringify(serializable));
-      } else {
-        window.localStorage.removeItem(THREADS_LOCAL_KEY);
-        window.sessionStorage.setItem(THREADS_SESSION_KEY, JSON.stringify(serializable));
-      }
+      // Always save locally reliably so sessions recover after unexpected refreshes/disconnects
+      window.localStorage.setItem(THREADS_LOCAL_KEY, JSON.stringify(serializable));
+      window.sessionStorage.setItem(THREADS_SESSION_KEY, JSON.stringify(serializable));
 
       if (currentUser?.id && historyLoadedForUserRef.current === currentUser.id) {
         const token = authTokenRef.current;
@@ -665,10 +782,12 @@ function CrustWorkspace() {
           ? '/download'
           : nextTab === 'code'
           ? '/code'
-          : nextTab === 'images'
-          ? '/images'
           : nextTab === 'friends'
           ? '/friends'
+          : nextTab === 'vex-pro'
+          ? '/pro'
+          : nextTab === 'my-files'
+          ? '/drive'
           : '/';
       if (window.location.pathname !== targetPath) {
         window.history.replaceState(null, '', targetPath);
@@ -683,7 +802,13 @@ function CrustWorkspace() {
 
   const selectedModelId: CrustModelId =
     currentUser?.selectedModelId === 'crust-nova-budget' &&
-    hasPlanAccess(currentUser.plan, 'budget')
+    hasPlanAccess(currentUser.plan, 'budget') &&
+    hasProModelAccess({
+      plan: currentUser.plan,
+      emailVerified: currentUser.emailVerified,
+      subscriptionStatus: currentUser.subscriptionStatus,
+      subscriptionRenewsAt: currentUser.subscriptionRenewsAt,
+    })
       ? 'crust-nova-budget'
       : 'crust-nova-free';
 
@@ -783,10 +908,13 @@ function CrustWorkspace() {
   };
 
   const handleNewThread = () => {
-    const newId = `thread-${Date.now()}`;
+    const newId = createStableSessionId();
     const nextThread: ChatThread = {
       id: newId,
-      title: 'New conversation',
+      title: DEFAULT_TEMP_TITLE,
+      titleLocked: false,
+      isTemporaryTitle: true,
+      createdAt: new Date().toISOString(),
       dateGroup: 'Today',
       updatedAt: formatNow(),
       messages: [],
@@ -797,13 +925,50 @@ function CrustWorkspace() {
     setActiveTab('assistant');
   };
 
+  const handleRenameThread = (threadId: string, nextTitle: string) => {
+    const cleaned = nextTitle.trim().slice(0, 80);
+    if (!cleaned) return;
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === threadId
+          ? {
+              ...t,
+              title: cleaned,
+              titleLocked: true,
+              isTemporaryTitle: false,
+              updatedAt: formatNow(),
+            }
+          : t
+      )
+    );
+    void fetch(apiUrl(`/api/sessions/${encodeURIComponent(threadId)}/rename`), {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: crustAuthHeaders({
+        'Content-Type': 'application/json',
+        ...(authTokenRef.current ? { Authorization: `Bearer ${authTokenRef.current}` } : {}),
+      }),
+      body: JSON.stringify({ title: cleaned }),
+    }).catch(() => {});
+  };
+
   const handleDeleteThread = (threadId: string) => {
+    void fetch(apiUrl(`/api/sessions/${encodeURIComponent(threadId)}`), {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: crustAuthHeaders(
+        authTokenRef.current ? { Authorization: `Bearer ${authTokenRef.current}` } : undefined
+      ),
+    }).catch(() => {});
     setThreads((prev) => {
       const remaining = prev.filter((t) => t.id !== threadId);
       if (remaining.length === 0) {
         const fresh: ChatThread = {
-          id: `thread-${Date.now()}`,
-          title: 'New conversation',
+          id: createStableSessionId(),
+          title: DEFAULT_TEMP_TITLE,
+          titleLocked: false,
+          isTemporaryTitle: true,
+          createdAt: new Date().toISOString(),
           dateGroup: 'Today',
           updatedAt: formatNow(),
           messages: [],
@@ -840,11 +1005,24 @@ function CrustWorkspace() {
   };
 
   const handleUpdateAiProviderPrefs = (next: AiProviderPrefs) => {
-    setAiProviderPrefs(next);
-    writeAiProviderPrefs(next);
-    if (next.provider === 'vex-pro' && currentUser && hasPlanAccess(currentUser.plan, 'budget')) {
+    const canUseTurboProvider = Boolean(
+      currentUser &&
+        hasProModelAccess({
+          plan: currentUser.plan,
+          emailVerified: currentUser.emailVerified,
+          subscriptionStatus: currentUser.subscriptionStatus,
+          subscriptionRenewsAt: currentUser.subscriptionRenewsAt,
+        })
+    );
+    const safeNext: AiProviderPrefs =
+      next.provider === 'vex-pro' && !canUseTurboProvider
+        ? { ...next, provider: 'helium' }
+        : next;
+    setAiProviderPrefs(safeNext);
+    writeAiProviderPrefs(safeNext);
+    if (safeNext.provider === 'vex-pro' && canUseTurboProvider) {
       void handleSelectModel('crust-nova-budget');
-    } else if (next.provider !== 'vex-pro' && selectedModelId === 'crust-nova-budget' && currentUser) {
+    } else if (safeNext.provider !== 'vex-pro' && selectedModelId === 'crust-nova-budget' && currentUser) {
       void handleSelectModel('crust-nova-free');
     }
   };
@@ -866,23 +1044,56 @@ function CrustWorkspace() {
   const updateThreadMessages = (
     threadId: string,
     updater: (msgs: ChatMessage[]) => ChatMessage[],
-    maybeTitle?: string
+    _maybeTitle?: string
   ) => {
+    let persistedSnapshot: ChatThread | null = null;
     setThreads((prev) =>
       prev.map((t) => {
         if (t.id !== threadId) return t;
-        const nextMsgs = updater(t.messages);
-        return {
+        const nextMsgs = deduplicateSessionMessages(updater(t.messages));
+        const smart = generateSmartSessionTitle({
+          messages: nextMsgs,
+          currentTitle: t.title,
+          titleLocked: t.titleLocked,
+          isTemporaryTitle: t.isTemporaryTitle,
+        });
+        const nextMemory = extractSessionMemory(nextMsgs, t.memory);
+        const updatedThread: ChatThread = {
           ...t,
-          title:
-            maybeTitle && t.title === 'New conversation'
-              ? maybeTitle.slice(0, 48)
-              : t.title,
+          title: smart.title,
+          isTemporaryTitle: smart.isTemporaryTitle,
+          memory: nextMemory,
           updatedAt: formatNow(),
           messages: nextMsgs,
         };
+        persistedSnapshot = updatedThread;
+        return updatedThread;
       })
     );
+
+    if (persistedSnapshot) {
+      const snap = persistedSnapshot as ChatThread;
+      void fetch(apiUrl(`/api/sessions/${encodeURIComponent(snap.id)}`), {
+        method: 'PUT',
+        credentials: 'include',
+        headers: crustAuthHeaders({
+          'Content-Type': 'application/json',
+          ...(authTokenRef.current ? { Authorization: `Bearer ${authTokenRef.current}` } : {}),
+        }),
+        body: JSON.stringify({
+          id: snap.id,
+          title: snap.title,
+          titleLocked: snap.titleLocked,
+          isTemporaryTitle: snap.isTemporaryTitle,
+          memory: snap.memory,
+          dateGroup: snap.dateGroup,
+          createdAt: snap.createdAt,
+          messages: snap.messages
+            .filter((m) => !m.isStreaming)
+            .map(({ isNew: _n, isStreaming: _s, ...rest }) => rest),
+        }),
+      }).catch(() => {});
+    }
   };
 
   const callChatApi = async (
@@ -947,8 +1158,13 @@ function CrustWorkspace() {
             .slice(0, MAX_PHOTOS_PER_MESSAGE);
           const hasPhotos = Boolean(attachedPhotoIds && attachedPhotoIds.length > 0);
 
-          const timeoutSec = hasPhotos
-            ? 65
+          const latestUserTextForTimeout =
+            [...nextMessages].reverse().find((m) => m.role === 'user')?.content ?? '';
+          const isFileTurn = detectFileCreationRequest(latestUserTextForTimeout);
+          const wantsRawCode = userAskedForRawCode(latestUserTextForTimeout);
+
+          const timeoutSec = hasPhotos || isFileTurn
+            ? 70
             : Math.max(30, (currentUser?.freeTimeoutSeconds ?? 15) + 15);
           const requestController = new AbortController();
           activeChatAbortRef.current = requestController;
@@ -959,17 +1175,21 @@ function CrustWorkspace() {
 
           let response: Response;
           try {
+            const turnRequestId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
             response = await fetch(apiUrl('/api/chat'), {
               method: 'POST',
               credentials: 'include',
               headers: crustAuthHeaders({
                 'Content-Type': 'application/json',
+                'x-vex-client-id': getOrCreateVexClientId(),
                 ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
               }),
               signal: requestController.signal,
               body: JSON.stringify({
                 sessionId: threadId,
                 modelId: selectedModelId,
+                vexModelId: activeVexModelId,
+                requestId: turnRequestId,
                 ...(selectedModelId !== 'crust-nova-budget'
                   ? {
                       aiProvider:
@@ -979,6 +1199,14 @@ function CrustWorkspace() {
                   : {}),
                 messages: trimmed.recentMessages,
                 conversationSummary: trimmed.conversationSummary || undefined,
+                ...(() => {
+                  const activeMem = formatSessionMemoryForPrompt(
+                    threads.find((t) => t.id === threadId)?.memory
+                  );
+                  const projMem = buildProjectMemoryPromptBlock(getActiveProject());
+                  const combined = [activeMem, projMem].filter(Boolean).join('\n\n').slice(0, 2600);
+                  return combined ? { projectMemory: combined } : {};
+                })(),
                 ...(attachedPhotoIds && attachedPhotoIds.length > 0
                   ? { photoIds: attachedPhotoIds }
                   : {}),
@@ -1103,10 +1331,22 @@ function CrustWorkspace() {
                 : cleanError;
 
               if (shouldRetry && attempt < MAX_RETRY_ATTEMPTS) {
+                recordDiagnosticEvent({
+                  kind: 'retry_attempt',
+                  route: '/api/chat',
+                  statusCode: response.status,
+                  message: cleanError,
+                });
                 await waitWithJitter(attempt);
                 continue;
               }
 
+              recordDiagnosticEvent({
+                kind: response.status >= 500 || response.status === 429 ? 'api_error' : 'request_failed',
+                route: '/api/chat',
+                statusCode: response.status,
+                message: lastErrorMessage,
+              });
               const errMsg: ChatMessage = {
                 id: `err-${Date.now()}`,
                 role: 'assistant',
@@ -1119,10 +1359,17 @@ function CrustWorkspace() {
               return false;
             }
 
+            const parsedReply = parseStructuredFilesFromReply(replyText, {
+              keepRawCode: wantsRawCode,
+            });
             const assistantMsg: ChatMessage = {
               id: assistantMsgId,
               role: 'assistant',
-              content: replyText,
+              content: parsedReply.displayText,
+              generatedFiles:
+                parsedReply.files.length > 0 ? parsedReply.files : undefined,
+              fileBuildError: parsedReply.parseError,
+              showRawFileCode: wantsRawCode || undefined,
               sources: Array.isArray(data.sources) ? data.sources.slice(0, 3) : undefined,
               timestamp: formatNow(),
               actionConfirmation: data.actionConfirmation,
@@ -1183,7 +1430,14 @@ function CrustWorkspace() {
               balance?: TokenBalanceInfo;
               pluginId?: CrustPluginId;
               isAutoPrompt?: boolean;
+              interrupted?: boolean;
+              finishReason?: string;
               user?: AuthUser;
+              vexModelQuota?: {
+                entry?: VexQuotaLedgerEntry;
+                balances?: Record<VexModelId, VexModelBalance>;
+                duplicate?: boolean;
+              };
             };
             try {
               evt = JSON.parse(dataLines.join('\n')) as typeof evt;
@@ -1200,10 +1454,29 @@ function CrustWorkspace() {
             if (evt.user) {
               setCurrentUser(evt.user);
             }
+            if (evt.vexModelQuota?.balances) {
+              setVexModelsState((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      balances: evt.vexModelQuota!.balances!,
+                      history: evt.vexModelQuota!.entry
+                        ? [evt.vexModelQuota!.entry, ...prev.history.filter((h) => h.id !== evt.vexModelQuota!.entry!.id)].slice(0, 30)
+                        : prev.history,
+                    }
+                  : prev
+              );
+            }
 
             if (evt.type === 'delta' && typeof evt.text === 'string' && evt.text.length > 0) {
               streamState.text += evt.text;
               if (streamState.text.trim().length === 0) return;
+
+              const streamedView = stripPendingFileBlockForStreaming(streamState.text);
+              const visibleStreamText = streamedView.isBuildingFile
+                ? `${streamedView.visibleText ? `${streamedView.visibleText}\n\n` : ''}Building file...`
+                : streamedView.visibleText;
+              if (!visibleStreamText.trim()) return;
 
               if (!hasInsertedBubble) {
                 hasInsertedBubble = true;
@@ -1212,17 +1485,16 @@ function CrustWorkspace() {
                   {
                     id: assistantMsgId,
                     role: 'assistant',
-                    content: streamState.text,
+                    content: visibleStreamText,
                     timestamp: formatNow(),
                     isNew: true,
                     isStreaming: true,
                   },
                 ]);
               } else {
-                const currentText = streamState.text;
                 updateThreadMessages(threadId, (prev) =>
                   prev.map((m) =>
-                    m.id === assistantMsgId ? { ...m, content: currentText } : m
+                    m.id === assistantMsgId ? { ...m, content: visibleStreamText } : m
                   )
                 );
               }
@@ -1254,8 +1526,48 @@ function CrustWorkspace() {
 
               streamState.text = resolvedText;
               streamState.done = true;
+              const isInterrupted = Boolean(evt.interrupted);
+              recordDiagnosticEvent({
+                kind: isInterrupted ? 'generation_interrupted' : 'response_ok',
+                route: '/api/chat',
+                outputChars: resolvedText.length,
+                message: isInterrupted ? `Finish reason: ${evt.finishReason ?? 'MAX_TOKENS'}` : undefined,
+              });
+              if (isInterrupted || resolvedText.length > 1200) {
+                saveSessionCheckpoint({
+                  threadId,
+                  title: isInterrupted ? 'Interrupted response checkpoint' : 'Auto progress checkpoint',
+                  summary: trimmed.conversationSummary || '',
+                  messages: [
+                    ...nextMessages.map((m) => ({
+                      id: m.id,
+                      role: m.role,
+                      content: m.content,
+                      timestamp: m.timestamp,
+                    })),
+                    {
+                      id: assistantMsgId,
+                      role: 'assistant',
+                      content: resolvedText,
+                      timestamp: formatNow(),
+                      interrupted: isInterrupted || undefined,
+                      finishReason: evt.finishReason,
+                    },
+                  ],
+                  partialResponse: isInterrupted ? resolvedText : undefined,
+                  hasIncompleteResponse: isInterrupted,
+                });
+              }
+              const parsedReply = parseStructuredFilesFromReply(resolvedText, {
+                keepRawCode: wantsRawCode,
+              });
+              const displayWithContinueNote = isInterrupted
+                ? `${parsedReply.displayText}\n\n_(Response stopped at output limit — reply "continue" to resume from here.)_`
+                : parsedReply.displayText;
               const offerContactForm =
-                !evt.pluginId && shouldOfferContactForm(resolvedText, charter, bakeryConfig);
+                !evt.pluginId &&
+                parsedReply.files.length === 0 &&
+                shouldOfferContactForm(parsedReply.displayText, charter, bakeryConfig);
               if (!hasInsertedBubble) {
                 hasInsertedBubble = true;
                 updateThreadMessages(threadId, (prev) => [
@@ -1263,9 +1575,15 @@ function CrustWorkspace() {
                   {
                     id: assistantMsgId,
                     role: 'assistant',
-                    content: resolvedText,
+                    content: displayWithContinueNote,
+                    generatedFiles:
+                      parsedReply.files.length > 0 ? parsedReply.files : undefined,
+                    fileBuildError: parsedReply.parseError,
+                    showRawFileCode: wantsRawCode || undefined,
                     sources: verifiedSources.length > 0 ? verifiedSources : undefined,
                     showContactForm: offerContactForm,
+                    interrupted: isInterrupted || undefined,
+                    finishReason: evt.finishReason,
                     ...(evt.pluginId ? { pluginId: evt.pluginId } : {}),
                     ...(evt.isAutoPrompt ? { isAutoPrompt: true } : {}),
                     timestamp: formatNow(),
@@ -1279,9 +1597,15 @@ function CrustWorkspace() {
                     m.id === assistantMsgId
                       ? {
                           ...m,
-                          content: resolvedText,
+                          content: displayWithContinueNote,
+                          generatedFiles:
+                            parsedReply.files.length > 0 ? parsedReply.files : undefined,
+                          fileBuildError: parsedReply.parseError,
+                          showRawFileCode: wantsRawCode || undefined,
                           sources: verifiedSources.length > 0 ? verifiedSources : m.sources,
                           showContactForm: offerContactForm,
+                          interrupted: isInterrupted || undefined,
+                          finishReason: evt.finishReason,
                           ...(evt.pluginId ? { pluginId: evt.pluginId } : {}),
                           ...(evt.isAutoPrompt ? { isAutoPrompt: true } : {}),
                           isStreaming: false,
@@ -1446,181 +1770,6 @@ function CrustWorkspace() {
     setIsLoading(false);
   };
 
-  const callImageApi = async (
-    threadId: string,
-    promptText: string,
-    skipAmbiguityCheck = false
-  ): Promise<boolean> => {
-    setIsLoading(true);
-    const loadingMsgId = `img-loading-${Date.now()}`;
-    updateThreadMessages(threadId, (prev) => [
-      ...prev,
-      {
-        id: loadingMsgId,
-        role: 'assistant',
-        content: 'Generating image...',
-        imagePrompt: promptText,
-        timestamp: formatNow(),
-        isNew: true,
-        isStreaming: true,
-      },
-    ]);
-
-    const imageController = new AbortController();
-    const imageTimeoutId = window.setTimeout(() => imageController.abort(), 65_000);
-    try {
-      let response: Response;
-      try {
-        response = await fetch(apiUrl('/api/chat/image'), {
-          method: 'POST',
-          credentials: 'include',
-          signal: imageController.signal,
-          headers: crustAuthHeaders({
-            'Content-Type': 'application/json',
-            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-          }),
-          body: JSON.stringify({
-            prompt: promptText,
-            threadId,
-            skipAmbiguityCheck,
-          }),
-        });
-      } finally {
-        window.clearTimeout(imageTimeoutId);
-      }
-
-      const data = (await response.json().catch(() => ({}))) as {
-        ok?: boolean;
-        code?: string;
-        error?: string;
-        needsClarification?: boolean;
-        clarification?: string;
-        imageUrl?: string;
-        prompt?: string;
-        imageQuota?: AuthUser['imageQuota'];
-        balance?: TokenBalanceInfo;
-        user?: AuthUser;
-      };
-
-      if (data.balance) {
-        setTokenBalance(data.balance);
-      }
-      if (data.user) {
-        setCurrentUser(data.user);
-      } else if (data.imageQuota) {
-        setCurrentUser((prev) => (prev ? { ...prev, imageQuota: data.imageQuota } : prev));
-      }
-
-      const isImageSessionAuthExpired =
-        (response.status === 401 && (!data.code || data.code === 'AUTH_REQUIRED')) ||
-        data.code === 'AUTH_REQUIRED';
-
-      if (isImageSessionAuthExpired) {
-        updateThreadMessages(threadId, (prev) => prev.filter((m) => m.id !== loadingMsgId));
-        openAuthModal('signup');
-        return false;
-      }
-
-      if (data.needsClarification && data.clarification) {
-        pendingImageClarificationRef.current[threadId] = true;
-        updateThreadMessages(threadId, (prev) =>
-          prev.map((m) =>
-            m.id === loadingMsgId
-              ? {
-                  ...m,
-                  content: data.clarification!,
-                  imagePrompt: undefined,
-                  isStreaming: false,
-                }
-              : m
-          )
-        );
-        return true;
-      }
-
-      if (!response.ok || !data.ok || !data.imageUrl) {
-        if (!response.ok) {
-          const logPayload = {
-            status: response.status,
-            code: data.code || null,
-            body: data.error || null,
-          };
-          if (response.status >= 400 && response.status < 500) {
-            console.warn('[VEX AI Image Notice]', logPayload);
-          } else {
-            console.error('[VEX AI Image Error]', logPayload);
-          }
-        }
-        const isHardBlock =
-          data.code === 'IMAGE_PROMPT_BLOCKED' || data.code === 'IMAGE_DAILY_LIMIT_REACHED';
-        const fallbackImageError =
-          response.status === 403
-            ? "VEX AI can't access Gemini right now. Check your API key, its restrictions, and your region."
-            : response.status === 401
-            ? 'VEX AI could not authenticate with Gemini (HTTP 401). Check your API key in Settings > Secrets.'
-            : response.status === 404
-            ? 'The Gemini image model was not found (HTTP 404). Check the model ID.'
-            : response.status === 429
-            ? data.code === 'GEMINI_PAID_TIER_REQUIRED'
-              ? 'Image generation requires a paid Gemini API key (Free Tier limit is 0 requests/day). Select a billing-enabled Gemini API key in Settings > Secrets.'
-              : 'VEX AI hit the Gemini API rate limit or quota (HTTP 429). Wait a moment and try again.'
-            : 'Could not generate an image right now. Please try again.';
-        updateThreadMessages(threadId, (prev) =>
-          prev.map((m) =>
-            m.id === loadingMsgId
-              ? {
-                  ...m,
-                  content: data.error || fallbackImageError,
-                  imagePrompt: undefined,
-                  imageQuota: data.imageQuota,
-                  isStreaming: false,
-                  isError: !isHardBlock,
-                }
-              : m
-          )
-        );
-        return false;
-      }
-
-      updateThreadMessages(threadId, (prev) =>
-        prev.map((m) =>
-          m.id === loadingMsgId
-            ? {
-                ...m,
-                content: '',
-                imageUrl: data.imageUrl,
-                imagePrompt: data.prompt || promptText,
-                imageAlt: (data.prompt || promptText).slice(0, 200),
-                imageQuota: data.imageQuota,
-                isStreaming: false,
-              }
-            : m
-        )
-      );
-      return true;
-    } catch (err: unknown) {
-      const isAborted = err instanceof DOMException && err.name === 'AbortError';
-      updateThreadMessages(threadId, (prev) =>
-        prev.map((m) =>
-          m.id === loadingMsgId
-            ? {
-                ...m,
-                content: isAborted
-                  ? 'Image generation timed out after 60 seconds. Please try again.'
-                  : 'Could not generate an image right now. Please try again.',
-                imagePrompt: undefined,
-                isStreaming: false,
-                isError: true,
-              }
-            : m
-        )
-      );
-      return false;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleUploadPhotos = async (files: FileList): Promise<void> => {
     if (!currentUser) {
       openAuthModal('signup');
@@ -1723,23 +1872,36 @@ function CrustWorkspace() {
     setPendingPhotos([]);
     setPhotoUploadError(null);
 
-    if (bakeryConfig.IMAGE_GENERATION_ENABLED) {
-      const answeringImageClarification = Boolean(
-        pendingImageClarificationRef.current[targetThreadId]
-      );
-      if (answeringImageClarification) {
-        pendingImageClarificationRef.current[targetThreadId] = false;
-        const succeeded = await callImageApi(targetThreadId, text, true);
-        if (succeeded) setDraft('');
-        return;
-      }
+    if (photosForTurn.length === 0 && detect3DVideoRequest(text)) {
+      setVideo3dInitialPrompt(text);
+      updateThreadMessages(targetThreadId, (prev) => [
+        ...prev,
+        {
+          id: `ai-video3d-${Date.now()}`,
+          role: 'assistant',
+          content: 'Opening the 3D Video studio with your prompt so you can preview the Three.js scene and render a downloadable MP4/WebM video.',
+          timestamp: formatNow(),
+          isNew: true,
+        },
+      ]);
+      setDraft('');
+      handleSelectTab('video-3d');
+      return;
+    }
 
-      const imageIntent = detectImageRequest(text);
-      if (imageIntent.isImageRequest && photosForTurn.length === 0) {
-        const succeeded = await callImageApi(targetThreadId, text, false);
-        if (succeeded) setDraft('');
-        return;
-      }
+    if (photosForTurn.length === 0 && detectUnsupportedMediaRequest(text)) {
+      updateThreadMessages(targetThreadId, (prev) => [
+        ...prev,
+        {
+          id: `ai-unsupported-${Date.now()}`,
+          role: 'assistant',
+          content: UNSUPPORTED_MEDIA_ONE_LINER,
+          timestamp: formatNow(),
+          isNew: true,
+        },
+      ]);
+      setDraft('');
+      return;
     }
 
     if (photosForTurn.length === 0) {
@@ -1775,22 +1937,64 @@ function CrustWorkspace() {
 
     updateThreadMessages(targetThreadId, () => cleaned);
     const lastUserMessage = [...cleaned].reverse().find((m) => m.role === 'user');
-    if (
-      bakeryConfig.IMAGE_GENERATION_ENABLED &&
-      lastUserMessage &&
-      !lastUserMessage.attachedPhotos?.length &&
-      detectImageRequest(lastUserMessage.content).isImageRequest
-    ) {
-      const succeeded = await callImageApi(targetThreadId, lastUserMessage.content, true);
-      if (succeeded && draft.trim() === lastUserMessage.content.trim()) {
-        setDraft('');
-      }
-      return;
-    }
     const succeeded = await callChatApi(targetThreadId, cleaned);
     if (succeeded && lastUserMessage && draft.trim() === lastUserMessage.content.trim()) {
       setDraft('');
     }
+    syncNotifications();
+  };
+
+  const handleEditAndResendMessage = async (
+    messageId: string,
+    nextContent: string
+  ): Promise<void> => {
+    if (isLoading || inFlightRequestRef.current || bakeryConfig.chatLocked) return;
+    if (tokenBalance && tokenBalance.totalRemaining <= 0) return;
+    const trimmed = nextContent.trim();
+    if (!trimmed) return;
+
+    const targetThreadId = activeThread.id;
+    const cleaned = activeMessages.filter((m) => !m.isError);
+    const idx = cleaned.findIndex((m) => m.id === messageId && m.role === 'user');
+    if (idx === -1) return;
+
+    const truncated = cleaned.slice(0, idx + 1).map((m, i) =>
+      i === idx
+        ? {
+            ...m,
+            content: trimmed,
+            timestamp: formatNow(),
+            isNew: true,
+          }
+        : m
+    );
+    updateThreadMessages(targetThreadId, () => truncated, trimmed);
+    await callChatApi(targetThreadId, truncated);
+    syncNotifications();
+  };
+
+  const handleRegenerateMessage = async (assistantMessageId: string): Promise<void> => {
+    if (isLoading || inFlightRequestRef.current || bakeryConfig.chatLocked) return;
+    if (tokenBalance && tokenBalance.totalRemaining <= 0) return;
+
+    const targetThreadId = activeThread.id;
+    const cleaned = activeMessages.filter((m) => !m.isError);
+    const aiIdx = cleaned.findIndex((m) => m.id === assistantMessageId);
+    if (aiIdx === -1) return;
+
+    // Roll back to the user turn that preceded this assistant reply
+    let lastUserIdx = -1;
+    for (let i = aiIdx - 1; i >= 0; i--) {
+      if (cleaned[i].role === 'user') {
+        lastUserIdx = i;
+        break;
+      }
+    }
+    if (lastUserIdx === -1) return;
+
+    const truncated = cleaned.slice(0, lastUserIdx + 1);
+    updateThreadMessages(targetThreadId, () => truncated);
+    await callChatApi(targetThreadId, truncated);
     syncNotifications();
   };
 
@@ -1884,7 +2088,13 @@ function CrustWorkspace() {
   return (
     <div
       className={`app-shell bg-white dark:bg-[#09090B] text-zinc-950 dark:text-zinc-50 ${
-        activeTab === 'assistant' || activeTab === 'code' ? 'h-dvh flex flex-col overflow-hidden' : ''
+        activeTab === 'assistant' ||
+        activeTab === 'code' ||
+        activeTab === 'my-files' ||
+        activeTab === 'workspace' ||
+        activeTab === 'video-3d'
+          ? 'h-dvh flex flex-col overflow-hidden'
+          : ''
       }`}
     >
       {!isOnline && (
@@ -1990,6 +2200,13 @@ function CrustWorkspace() {
               isUpdatingModel={isUpdatingModel}
               modelSelectionError={modelSelectionError}
               onSelectModel={(modelId) => void handleSelectModel(modelId)}
+              activeVexModelId={activeVexModelId}
+              vexModelsState={vexModelsState}
+              onSelectVexModel={handleSelectVexModel}
+              onRefreshVexModelsState={(nextState) => {
+                if (nextState) setVexModelsState(nextState);
+                else void refreshVexModelsState();
+              }}
               pluginsEnabled={pluginsEnabled}
               isUpdatingPlugin={isUpdatingPlugin}
               onTogglePlugin={(pluginId, enabled) => void handleTogglePlugin(pluginId, enabled)}
@@ -2002,10 +2219,15 @@ function CrustWorkspace() {
               onSelectThread={(id) => setActiveThreadId(id)}
               onNewThread={handleNewThread}
               onDeleteThread={handleDeleteThread}
+              onRenameThread={handleRenameThread}
               onSelectPreset={handleSelectPreset}
               onSendMessage={(text) => void handleSendMessage(text)}
               onStopGeneration={handleStopGeneration}
               onRetryLastMessage={() => void handleRetryLastMessage()}
+              onEditAndResendMessage={(msgId, nextText) =>
+                void handleEditAndResendMessage(msgId, nextText)
+              }
+              onRegenerateMessage={(msgId) => void handleRegenerateMessage(msgId)}
               onNavigate={handleSelectTab}
               onConfigUpdated={(next) => setBakeryConfig(next)}
               onOpenContactForm={() => {
@@ -2050,8 +2272,11 @@ function CrustWorkspace() {
               effectiveMotion === 'off' ? INSTANT_TRANSITION : REDUCED_MOTION_TRANSITION
             }
             className={
-              activeTab === 'code'
-                ? 'flex-1 min-h-0 flex flex-col overflow-hidden pb-[68px] md:pb-0'
+              activeTab === 'code' ||
+              activeTab === 'video-3d' ||
+              activeTab === 'workspace' ||
+              activeTab === 'my-files'
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden pb-[calc(64px+env(safe-area-inset-bottom,0px))] md:pb-0'
                 : 'flex flex-col min-h-dvh pb-28 md:pb-8'
             }
           >
@@ -2063,7 +2288,10 @@ function CrustWorkspace() {
             />
             <div
               className={
-                activeTab === 'code'
+                activeTab === 'code' ||
+                activeTab === 'video-3d' ||
+                activeTab === 'workspace' ||
+                activeTab === 'my-files'
                   ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
                   : 'flex-1 pt-2 sm:pt-4'
               }
@@ -2087,27 +2315,57 @@ function CrustWorkspace() {
                       : { opacity: 0 }
                   }
                   transition={screenTransition}
-                  className={activeTab === 'code' ? 'flex-1 min-h-0 flex flex-col' : undefined}
+                  className={
+                    activeTab === 'code' ||
+                    activeTab === 'workspace' ||
+                    activeTab === 'html-studio' ||
+                    activeTab === 'prompt-engineer' ||
+                    activeTab === 'my-files' ||
+                    activeTab === 'video-3d'
+                      ? 'flex-1 min-h-0 flex flex-col'
+                      : undefined
+                  }
                 >
+                  {activeTab === 'workspace' && (
+                    <VexWorkspaceHubView
+                      authToken={authToken}
+                      onResumeProjectInChat={(project) => {
+                        setDraft(`Resume project "${project.name}". Let's continue with our next pending task.`);
+                        handleSelectTab('assistant');
+                      }}
+                    />
+                  )}
                   {activeTab === 'code' && <VexCodeView authToken={authToken} />}
-                  {activeTab === 'images' && (
-                    <ImageGeneratorView
+                  {activeTab === 'my-files' && (
+                    <MyFilesView
+                      authToken={authToken}
+                      clientId={getOrCreateVexClientId()}
+                    />
+                  )}
+                  {activeTab === 'vex-pro' && (
+                    <VexProView
                       currentUser={currentUser}
                       authToken={authToken}
-                      tokenBalance={tokenBalance}
-                      initialHistoryImages={threads.flatMap((thread) =>
-                        thread.messages
-                          .filter((m) => Boolean(m.imageUrl))
-                          .map((m) => ({
-                            id: m.id,
-                            imageUrl: m.imageUrl!,
-                            prompt: m.content || thread.title,
-                            timestamp: m.timestamp,
-                          }))
-                      )}
-                      onUserUpdated={(nextUser) => setCurrentUser(nextUser)}
-                      onBalanceUpdated={(nextBalance) => setTokenBalance(nextBalance)}
+                      onUserUpdated={(nextUser) => {
+                        setCurrentUser(nextUser);
+                        void refreshVexModelsState();
+                      }}
                       onOpenAuth={(mode) => openAuthModal(mode ?? 'signup')}
+                      onBackToChat={() => handleSelectTab('assistant')}
+                    />
+                  )}
+                  {activeTab === 'video-3d' && (
+                    <Video3DView
+                      authToken={authToken}
+                      initialPrompt={video3dInitialPrompt}
+                    />
+                  )}
+                  {activeTab === 'html-studio' && <VexHtmlStudioView />}
+                  {activeTab === 'prompt-engineer' && (
+                    <PromptEngineerView
+                      onSendToChat={() => {
+                        setActiveTab('assistant');
+                      }}
                     />
                   )}
                   {activeTab === 'friends' && (

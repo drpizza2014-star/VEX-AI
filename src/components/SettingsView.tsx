@@ -600,12 +600,45 @@ export function SettingsView({
               {currentUser && hasPlanAccess(currentUser.plan, 'budget') && (
                 <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span className="font-medium text-[#09090B] dark:text-[#FAFAFA]">
-                    VEX Pro monthly allowance
+                    VEX Turbo monthly allowance
                   </span>
                   <span className="font-mono font-semibold tabular-nums text-[#09090B] dark:text-[#FAFAFA]">
                     {formatTokenCount(currentUser.budgetTokensUsed ?? 0)} /{' '}
                     {formatTokenCount(currentUser.budgetTokenCap ?? 50000)} tokens used
                   </span>
+                </div>
+              )}
+
+              {currentUser && (
+                <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-[#FAFAFA] dark:bg-[#0D0D10]">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                      Subscription plan:{' '}
+                      <span
+                        className={
+                          currentUser.plan === 'pro'
+                            ? 'text-purple-600 dark:text-purple-300'
+                            : 'text-[#15803D] dark:text-[#4ADE80]'
+                        }
+                      >
+                        {currentUser.plan === 'pro' ? 'VEX Pro 👑 (₱100/mo)' : 'VEX Free (₱0/mo)'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                      {currentUser.plan === 'pro' && currentUser.subscriptionRenewsAt
+                        ? `${currentUser.subscriptionCancelAtPeriodEnd ? 'Ends' : 'Renews'} ${formatDateLabel(currentUser.subscriptionRenewsAt)}`
+                        : 'Upgrade to VEX Pro (₱100/month) to unlock VEX Intelligence & VEX Turbo.'}
+                    </p>
+                  </div>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('vex-pro')}
+                      className="min-h-[40px] px-3.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+                    >
+                      {currentUser.plan === 'pro' ? 'Manage VEX Pro' : 'Upgrade to VEX Pro'}
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -888,14 +921,14 @@ export function SettingsView({
         </>
       )}
 
-      {/* AI Provider & Speed Configuration (server-side keys only — no client key inputs) */}
+      {/* VEX AI Model & Speed Configuration */}
       <section aria-labelledby="settings-ai-provider-heading" className="space-y-3">
         <h2
           id="settings-ai-provider-heading"
           className="px-4 text-sm font-semibold leading-[1.25] text-[#52525B] dark:text-[#A1A1AA] flex items-center gap-1.5"
         >
-          <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>AI Provider &amp; Speed</span>
+          <Cpu className="w-4 h-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+          <span>VEX AI Models &amp; Speed</span>
         </h2>
 
         <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
@@ -903,21 +936,24 @@ export function SettingsView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
-                  Select provider
+                  Select VEX model
                 </div>
                 <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
-                  Keys stay securely on the server and are never stored in the browser or APK.
+                  VEX Flash is Free. VEX Intelligence &amp; VEX Turbo unlock with VEX Pro (₱100/month).
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5" role="radiogroup" aria-label="AI Provider">
+            <div className="grid grid-cols-1 gap-2.5" role="radiogroup" aria-label="VEX AI Models">
               {AI_PROVIDERS.map((provider) => {
-                const isSelected = aiProviderPrefs.provider === provider.id;
-                const isOpenAi = provider.id === 'vex-pro';
-                const canUseOpenAi = Boolean(
-                  currentUser && hasPlanAccess(currentUser.plan, 'budget')
+                const isProExclusive = provider.id === 'gemini' || provider.id === 'vex-pro';
+                const canUseProModels = Boolean(
+                  currentUser &&
+                    hasPlanAccess(currentUser.plan, 'pro') &&
+                    currentUser.emailVerified !== false
                 );
+                const isSelected =
+                  aiProviderPrefs.provider === provider.id && (!isProExclusive || canUseProModels);
                 const serverAvailable = providerAvailability
                   ? provider.id === 'helium'
                     ? providerAvailability.heliumAvailable
@@ -925,82 +961,94 @@ export function SettingsView({
                     ? providerAvailability.geminiAvailable
                     : providerAvailability.openaiAvailable
                   : null;
-                const disabled = isOpenAi && !canUseOpenAi;
+                const lockedForFree = isProExclusive && !canUseProModels;
 
                 return (
-                  <button
+                  <motion.button
                     key={provider.id}
                     type="button"
                     role="radio"
                     aria-checked={isSelected}
-                    disabled={disabled}
+                    whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
+                    transition={microTransition}
                     onClick={() => {
+                      if (lockedForFree) {
+                        onNavigate?.('vex-pro');
+                        return;
+                      }
                       onChangeAiProviderPrefs?.({
                         provider: provider.id,
                         speedMode: aiProviderPrefs.speedMode,
                       });
                     }}
-                    className={`w-full rounded-xl border p-3.5 text-left transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                    className={`w-full rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                       isSelected
-                        ? 'border-zinc-950 bg-zinc-950 text-white dark:border-white dark:bg-white dark:text-zinc-950'
-                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#18181B] text-zinc-950 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80'
+                        ? isProExclusive
+                          ? 'border-purple-500 bg-purple-500/10 text-[#09090B] dark:text-white'
+                          : 'border-[#16A34A] dark:border-[#22C55E] bg-[#16A34A]/[0.07] dark:bg-[#22C55E]/[0.1] text-[#09090B] dark:text-white'
+                        : lockedForFree
+                        ? 'border-purple-500/25 bg-zinc-50 dark:bg-[#12101A] text-[#09090B] dark:text-zinc-200 hover:border-purple-500/60'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#18181B] text-zinc-950 dark:text-zinc-100 hover:border-zinc-400 dark:hover:border-zinc-600'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold">{provider.name}</span>
-                          <span
-                            className={`text-[11px] font-mono px-1.5 py-0.5 rounded-md border ${
-                              isSelected
-                                ? 'border-white/25 dark:border-zinc-950/25 opacity-90'
-                                : 'border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400'
-                            }`}
-                          >
-                            {provider.engineLabel}
+                          <span className="font-display text-sm font-semibold inline-flex items-center gap-1.5">
+                            <span>{provider.name}</span>
+                            {lockedForFree && (
+                              <Lock className="w-3.5 h-3.5 text-purple-500 dark:text-purple-400 shrink-0" aria-hidden="true" />
+                            )}
                           </span>
                           <span
-                            className={`text-[11px] font-medium ${
-                              isSelected
-                                ? 'opacity-80'
-                                : 'text-zinc-500 dark:text-zinc-400'
+                            className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${
+                              isProExclusive
+                                ? 'border-purple-500/45 bg-purple-500/15 text-purple-600 dark:text-purple-300'
+                                : 'border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-900'
                             }`}
                           >
-                            · {provider.badge}
+                            {provider.badge}
+                          </span>
+                          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                            {lockedForFree ? 'Locked · Pro' : isProExclusive ? 'Pro Active' : 'Free'}
                           </span>
                         </div>
-                        <p
-                          className={`text-xs leading-relaxed ${
-                            isSelected ? 'opacity-85' : 'text-zinc-600 dark:text-zinc-400'
-                          }`}
-                        >
+                        <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                           {provider.description}
                         </p>
                       </div>
 
-                      <div className="shrink-0 flex flex-col items-end gap-1">
+                      <div className="shrink-0 flex flex-col items-end gap-1.5">
                         {serverAvailable !== null && (
                           <span
                             className={`text-[11px] font-medium ${
-                              isSelected
-                                ? 'opacity-90'
-                                : serverAvailable
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                              serverAvailable
+                                ? 'text-[#15803D] dark:text-[#4ADE80]'
                                 : 'text-amber-600 dark:text-amber-400'
                             }`}
                           >
                             {serverAvailable ? 'Ready' : 'Unavailable'}
                           </span>
                         )}
-                        {isOpenAi && !canUseOpenAi && (
-                          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                            Budget plan
+                        {lockedForFree && (
+                          <span className="px-2 py-0.5 rounded-md border border-purple-500/40 bg-purple-500/15 text-[10px] font-semibold text-purple-600 dark:text-purple-300">
+                            Upgrade
                           </span>
                         )}
-                        {isSelected && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                        {isSelected && (
+                          <span
+                            className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${
+                              isProExclusive
+                                ? 'bg-purple-600 text-white'
+                                : 'bg-[#16A34A] dark:bg-[#22C55E] text-white dark:text-[#041D0E]'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                          </span>
+                        )}
                       </div>
                     </div>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -1010,7 +1058,7 @@ export function SettingsView({
             <div className="p-4 space-y-3">
               <div className="min-w-0">
                 <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA] flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Zap className="w-4 h-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>Response speed</span>
                 </div>
                 <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
@@ -1044,7 +1092,7 @@ export function SettingsView({
                       }
                       className={`min-h-[46px] px-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${
                         active
-                          ? 'border-zinc-950 bg-zinc-950 text-white dark:border-white dark:bg-white dark:text-zinc-950'
+                          ? 'border-[#16A34A] dark:border-[#22C55E] bg-[var(--accent-bg)] text-[var(--accent-fg)] font-semibold'
                           : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#18181B] text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                       }`}
                     >
@@ -1488,9 +1536,9 @@ export function SettingsView({
             </span>
           </div>
           <div className="px-4 py-3.5 flex items-center justify-between gap-4">
-            <span className="text-sm text-[#52525B] dark:text-[#A1A1AA]">Tagline</span>
-            <span className="text-sm text-[#09090B] dark:text-[#FAFAFA]">
-              Gemini. Helium. Speed.
+            <span className="text-sm text-[#52525B] dark:text-[#A1A1AA]">Slogan</span>
+            <span className="text-sm font-medium text-[#09090B] dark:text-[#FAFAFA]">
+              Your AI. Your intelligence. Your VEX.
             </span>
           </div>
           <div className="px-4 py-3.5 flex items-center justify-between gap-4">
