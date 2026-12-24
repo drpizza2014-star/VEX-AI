@@ -48,9 +48,21 @@ function isLikelyMobileDevice(): boolean {
   return narrow || coarse;
 }
 
+function isEdgeToEdgeAndroidShell(): boolean {
+  if (typeof window === 'undefined') return false;
+  const proto = window.location?.protocol || '';
+  const hasCap = Boolean((window as unknown as { Capacitor?: unknown }).Capacitor);
+  const isAndroidUa = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+  const isStandalone =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+  return proto === 'capacitor:' || hasCap || (isAndroidUa && isStandalone);
+}
+
 /**
  * Tracks real device keyboard open/close state using window.visualViewport
- * without hardcoding keyboard heights or double-adjusting adjustResize layouts.
+ * without hardcoding keyboard heights or double-adjusting adjustResize layouts,
+ * and ensures safe-area CSS fallbacks when Android edge-to-edge WebView reports 0px.
  */
 export function useKeyboardViewport(): KeyboardViewportState {
   const [state, setState] = useState<KeyboardViewportState>({
@@ -67,7 +79,37 @@ export function useKeyboardViewport(): KeyboardViewportState {
   const lastOffsetTopRef = useRef<number>(0);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    // Detect if WebView edge-to-edge leaves env(safe-area-inset-top) at 0px
+    const syncSafeAreaFallback = () => {
+      const root = document.documentElement;
+      if (!isEdgeToEdgeAndroidShell()) {
+        root.style.removeProperty('--vex-fallback-safe-top');
+        root.style.removeProperty('--vex-fallback-safe-bottom');
+        return;
+      }
+      const probe = document.createElement('div');
+      probe.style.cssText =
+        'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);';
+      document.body.appendChild(probe);
+      const cs = window.getComputedStyle(probe);
+      const envTop = parseFloat(cs.paddingTop) || 0;
+      const envBottom = parseFloat(cs.paddingBottom) || 0;
+      document.body.removeChild(probe);
+
+      if (envTop <= 1) {
+        root.style.setProperty('--vex-fallback-safe-top', '28px');
+      } else {
+        root.style.removeProperty('--vex-fallback-safe-top');
+      }
+      if (envBottom <= 1) {
+        root.style.setProperty('--vex-fallback-safe-bottom', '10px');
+      } else {
+        root.style.removeProperty('--vex-fallback-safe-bottom');
+      }
+    };
+    syncSafeAreaFallback();
 
     const vv = window.visualViewport;
     baselineWidthRef.current = window.innerWidth;
@@ -88,6 +130,7 @@ export function useKeyboardViewport(): KeyboardViewportState {
       if (Math.abs(currentWidth - baselineWidthRef.current) > 80) {
         baselineWidthRef.current = currentWidth;
         baselineHeightRef.current = Math.max(layoutHeight, visualHeight);
+        syncSafeAreaFallback();
       }
 
       const activeEl = document.activeElement;
@@ -109,6 +152,14 @@ export function useKeyboardViewport(): KeyboardViewportState {
       // layout viewport (h-dvh / innerHeight) did NOT already shrink with the keyboard.
       const constrainedHeight =
         unresizedByLayout > MANUAL_RESIZE_THRESHOLD_PX ? visualHeight : null;
+
+      // Prevent window document panning on fixed mobile chat shells
+      if (
+        document.querySelector('.app-shell-fixed') &&
+        (window.scrollY !== 0 || window.scrollX !== 0)
+      ) {
+        window.scrollTo(0, 0);
+      }
 
       // Also update root CSS variable for smooth consumers
       const root = document.documentElement;
@@ -188,6 +239,8 @@ export function useKeyboardViewport(): KeyboardViewportState {
       document.removeEventListener('focusin', handleFocusIn);
       document.removeEventListener('focusout', handleFocusOut);
       document.documentElement.style.removeProperty('--vex-vh');
+      document.documentElement.style.removeProperty('--vex-fallback-safe-top');
+      document.documentElement.style.removeProperty('--vex-fallback-safe-bottom');
     };
   }, []);
 

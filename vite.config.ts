@@ -14,6 +14,8 @@ export default defineConfig(({mode}) => {
     env.VITE_APP_URL,
     process.env.VITE_PUBLIC_APP_URL,
     env.VITE_PUBLIC_APP_URL,
+    process.env.RENDER_EXTERNAL_URL,
+    env.RENDER_EXTERNAL_URL,
     process.env.APP_URL,
     env.APP_URL,
   ]);
@@ -75,6 +77,7 @@ export default defineConfig(({mode}) => {
             /^\/downloads\//,
             /^\/\.well-known\//,
             /^\/health$/,
+            /^\/__\//,
           ],
           runtimeCaching: [
             {

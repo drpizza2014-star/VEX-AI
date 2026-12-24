@@ -548,10 +548,10 @@ export const ChatComposer = React.memo(
               textareaRef.current?.focus();
             }
           }}
-          className={`relative flex flex-wrap items-center w-full bg-[#20201E] border border-[#3A3936] transition-[colors,border-radius,padding] duration-200 ease-out focus-within:border-[#4A4945] ${
+          className={`relative flex flex-wrap items-center w-full bg-[#1D1D1D] border border-[#2E2E2E] transition-[colors,border-radius,padding] duration-200 ease-out focus-within:border-[#3F3F3F] ${
             isComposerExpanded
-              ? 'rounded-[24px] px-2.5 pt-2 pb-2 gap-y-2 gap-x-2'
-              : 'rounded-[28px] px-2 py-2 gap-x-2 gap-y-0'
+              ? 'rounded-[24px] px-2.5 pt-2.5 pb-2 gap-y-2 gap-x-2'
+              : 'rounded-[28px] px-2 py-1.5 gap-x-2 gap-y-0'
           }`}
         >
           {/* Left controls: circular (+) attachment button + collapsible active model chip */}
@@ -573,7 +573,7 @@ export const ChatComposer = React.memo(
                 aria-expanded={attachMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Open attachment menu"
-                className="w-9 h-9 rounded-full bg-[#30302E] hover:bg-[#3A3936] text-[#F5F4F0] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="w-9 h-9 rounded-full bg-[#2A2A2A] hover:bg-[#353535] text-[#F5F4F0] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <Plus
                   className={`w-[18px] h-[18px] transition-transform duration-150 ${
@@ -591,7 +591,7 @@ export const ChatComposer = React.memo(
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={effectiveMotion === 'off' ? undefined : { opacity: 0, y: 6, scale: 0.96 }}
                     transition={microTransition}
-                    className="absolute bottom-full left-0 mb-2.5 w-60 rounded-2xl border border-[#3A3936] bg-[#20201E] p-1.5 shadow-xl z-40 space-y-1"
+                    className="absolute bottom-full left-0 mb-2.5 w-60 rounded-2xl border border-[#2E2E2E] bg-[#1D1D1D] p-1.5 shadow-xl z-40 space-y-1"
                   >
                     <button
                       type="button"
@@ -688,12 +688,12 @@ export const ChatComposer = React.memo(
                   }
                   transition={composerMorphTransition}
                   aria-label={`Active model: ${activeVexModelConfig.name}, Effort ${activeEffortCfg.label} (${activeEffortCfg.multiplierLabel}). Switch model or effort`}
-                  className="h-9 px-2.5 rounded-full hover:bg-[#30302E] text-[13px] font-medium text-[#D6D5CE] hover:text-[#F5F4F0] inline-flex items-center gap-1 whitespace-nowrap overflow-hidden cursor-pointer disabled:opacity-40 transition-colors"
+                  className="h-9 px-2.5 rounded-full bg-[#262626]/70 hover:bg-[#2E2E2E] text-[13px] font-medium text-[#E5E4DF] hover:text-[#F5F4F0] inline-flex items-center gap-1 whitespace-nowrap overflow-hidden cursor-pointer disabled:opacity-40 transition-colors"
                 >
                   <span className="truncate max-w-[125px]">
                     {activeVexModelConfig.name}
                   </span>
-                  <span className="text-[#8E8D86] font-normal text-xs tabular-nums">
+                  <span className="text-[#9E9D97] font-normal text-xs tabular-nums">
                     {activeEffortCfg.label} · {activeEffortCfg.multiplierLabel}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-[#A5A49F] shrink-0" aria-hidden="true" />
@@ -752,7 +752,7 @@ export const ChatComposer = React.memo(
                   ? 'Listening…'
                   : 'Reply to VEX'
               }
-              className={`w-full min-w-0 max-h-[168px] resize-none bg-transparent border-0 text-[16px] leading-[1.45] text-[#F5F4F0] placeholder:text-[#A5A49F] focus:outline-none focus:ring-0 disabled:opacity-50 ${
+              className={`w-full min-w-0 max-h-[168px] resize-none bg-transparent border-0 text-[16px] leading-[1.45] text-[#F5F4F0] placeholder:text-[#8E8D87] focus:outline-none focus:ring-0 disabled:opacity-50 ${
                 isComposerExpanded ? 'min-h-[40px] py-1 px-0.5' : 'min-h-[28px] py-1.5 px-1.5'
               }`}
             />
@@ -778,7 +778,7 @@ export const ChatComposer = React.memo(
               className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${
                 isDictating
                   ? 'bg-[#D97757]/25 text-[#D97757] ring-1 ring-[#D97757]/60'
-                  : 'bg-[#30302E] hover:bg-[#3A3936] text-[#A5A49F] hover:text-[#F5F4F0]'
+                  : 'bg-[#2A2A2A] hover:bg-[#353535] text-[#A5A49F] hover:text-[#F5F4F0]'
               }`}
             >
               {isDictating ? (
@@ -796,7 +796,7 @@ export const ChatComposer = React.memo(
                 aria-label="Stop response"
                 whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
                 transition={microTransition}
-                className="w-9 h-9 rounded-full bg-[#F5F4F0] hover:bg-[#E5E4DF] text-[#141413] flex items-center justify-center cursor-pointer transition-colors"
+                className="w-9 h-9 rounded-full bg-[#F5F4F0] hover:bg-[#E5E4DF] text-[#111111] flex items-center justify-center cursor-pointer transition-colors"
               >
                 <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
               </motion.button>
@@ -812,7 +812,7 @@ export const ChatComposer = React.memo(
                     : { scale: PRESS_SCALE }
                 }
                 transition={microTransition}
-                className="w-9 h-9 rounded-full bg-[#F5F4F0] hover:bg-[#E5E4DF] text-[#141413] disabled:opacity-40 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
+                className="w-9 h-9 rounded-full bg-[#F5F4F0] hover:bg-[#E5E4DF] text-[#111111] disabled:opacity-40 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
               >
                 <ArrowUp className="w-[18px] h-[18px]" strokeWidth={2.25} aria-hidden="true" />
               </motion.button>
@@ -826,7 +826,7 @@ export const ChatComposer = React.memo(
                 onClick={() => onOpenVoiceModeWithStopDictation(stopDictation)}
                 aria-label="Open VEX voice mode"
                 title="Voice mode"
-                className="w-9 h-9 rounded-full bg-[#F5F4F0] hover:bg-[#E5E4DF] text-[#141413] disabled:opacity-40 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
+                className="w-9 h-9 rounded-full bg-[#F5F4F0] hover:bg-[#E5E4DF] text-[#111111] disabled:opacity-40 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
               >
                 <AudioLines className="w-[18px] h-[18px]" strokeWidth={2.1} aria-hidden="true" />
               </motion.button>

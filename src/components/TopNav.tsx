@@ -114,7 +114,7 @@ export function TopNav({
   return (
     <header
       ref={menuRef}
-      className="sticky top-0 z-30 shrink-0 w-full border-b border-[#343431] bg-[#141413]/95 backdrop-blur-md safe-top-header safe-x"
+      className="sticky top-0 z-30 shrink-0 w-full border-b border-[#242424] bg-[#111111]/95 backdrop-blur-md safe-top-header safe-x"
     >
       <div className="w-full h-12 md:h-14 px-2.5 sm:px-5 flex items-center justify-between gap-2 min-w-0">
         {/* Left: Back on mobile + Brand */}

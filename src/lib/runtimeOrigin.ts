@@ -151,17 +151,120 @@ export function isRunningInsideInstalledApp(): boolean {
   return false;
 }
 
-export function areBrowserCookiesBlocked(): boolean {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+export interface BrowserStorageStatus {
+  restricted: boolean;
+  reason: 'local_file' | 'cookies_disabled' | 'web_storage_disabled' | null;
+  cookiesAvailable: boolean;
+  localStorageAvailable: boolean;
+  sessionStorageAvailable: boolean;
+}
+
+function testWebStorage(kind: 'localStorage' | 'sessionStorage'): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const storage = window[kind];
+    if (!storage) return false;
+    const probeKey = '__vex_storage_probe__';
+    storage.setItem(probeKey, '1');
+    const readBack = storage.getItem(probeKey);
+    storage.removeItem(probeKey);
+    return readBack === '1';
+  } catch {
     return false;
   }
-  if (isLocalFileContext() && !isCapacitorWebView()) {
+}
+
+function testFirstPartyCookies(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return true;
+  }
+  if (isLocalFileContext() && !isCapacitorWebView()) {
+    return false;
   }
   if (navigator.cookieEnabled === false) {
+    return false;
+  }
+  const protocol = window.location.protocol.toLowerCase();
+  if (protocol !== 'http:' && protocol !== 'https:') {
     return true;
   }
-  return false;
+  if (typeof document === 'undefined') {
+    return true;
+  }
+  try {
+    const probeName = '__vex_cookie_probe__';
+    const isHttps = protocol === 'https:';
+    const sameSiteAttr = isHttps && isEmbeddedIframe() ? 'SameSite=None; Secure' : isHttps ? 'SameSite=Lax; Secure' : 'SameSite=Lax';
+    document.cookie = `${probeName}=1; Path=/; ${sameSiteAttr}`;
+    const hasProbe = document.cookie.split(';').some((part) => part.trim().startsWith(`${probeName}=1`));
+    document.cookie = `${probeName}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; ${sameSiteAttr}`;
+    return hasProbe;
+  } catch {
+    return true;
+  }
+}
+
+export function getBrowserStorageStatus(): BrowserStorageStatus {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return {
+      restricted: false,
+      reason: null,
+      cookiesAvailable: true,
+      localStorageAvailable: true,
+      sessionStorageAvailable: true,
+    };
+  }
+  if (isLocalFileContext() && !isCapacitorWebView()) {
+    return {
+      restricted: true,
+      reason: 'local_file',
+      cookiesAvailable: false,
+      localStorageAvailable: false,
+      sessionStorageAvailable: false,
+    };
+  }
+  const cookiesAvailable = testFirstPartyCookies();
+  const localStorageAvailable = testWebStorage('localStorage');
+  const sessionStorageAvailable = testWebStorage('sessionStorage');
+
+  if (!cookiesAvailable) {
+    return {
+      restricted: true,
+      reason: 'cookies_disabled',
+      cookiesAvailable,
+      localStorageAvailable,
+      sessionStorageAvailable,
+    };
+  }
+  if (!localStorageAvailable && !sessionStorageAvailable) {
+    return {
+      restricted: true,
+      reason: 'web_storage_disabled',
+      cookiesAvailable,
+      localStorageAvailable,
+      sessionStorageAvailable,
+    };
+  }
+  return {
+    restricted: false,
+    reason: null,
+    cookiesAvailable,
+    localStorageAvailable,
+    sessionStorageAvailable,
+  };
+}
+
+export function areBrowserCookiesBlocked(): boolean {
+  const status = getBrowserStorageStatus();
+  return status.reason === 'local_file' || !status.cookiesAvailable;
+}
+
+export function shouldShowOpenInBrowserLink(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isLocalFileContext() || isEmbeddedIframe()) return true;
+  const currentOrigin = window.location.origin.replace(/\/+$/, '').toLowerCase();
+  const targetOrigin = getBrowserLaunchUrl().replace(/\/+$/, '').toLowerCase();
+  return Boolean(targetOrigin && currentOrigin !== targetOrigin);
 }
 
 export function apiUrl(path: string): string {
@@ -192,4 +295,3 @@ export function crustAuthHeaders(
   }
   return headers;
 }
-

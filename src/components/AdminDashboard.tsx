@@ -27,9 +27,12 @@ import {
 } from '../config/bakeryConfig.ts';
 import {
   clearDriveAccessToken,
+  consumePendingGoogleRedirectResult,
   firebaseAuth,
+  formatFirebaseAuthError,
   getDriveAccessToken,
   getFirebaseInitError,
+  isGoogleAuthInFlight,
   signInWithGoogleWorkspace,
 } from '../lib/firebase.ts';
 import {
@@ -42,6 +45,7 @@ import {
   apiUrl,
   areBrowserCookiesBlocked,
   getHostedAppUrl,
+  shouldShowOpenInBrowserLink,
 } from '../lib/runtimeOrigin.ts';
 import type {
   AccountBalanceRow,
@@ -267,19 +271,37 @@ export function AdminDashboard() {
     return () => window.clearTimeout(timer);
   }, [copiedOrderId]);
 
+  useEffect(() => {
+    void consumePendingGoogleRedirectResult().then((outcome) => {
+      if (outcome.status === 'success' && outcome.flow === 'workspace') {
+        setHasDriveToken(Boolean(outcome.accessToken));
+      } else if (outcome.status === 'error' && outcome.flow === 'workspace') {
+        setAuthError(formatFirebaseAuthError(outcome.error).userMessage);
+      }
+    });
+  }, []);
+
   const handleGoogleSignIn = async () => {
+    if (isSigningIn || isGoogleAuthInFlight()) return;
     setIsSigningIn(true);
     setAuthError(null);
+    let redirected = false;
     try {
-      const { accessToken } = await signInWithGoogleWorkspace();
-      setHasDriveToken(Boolean(accessToken));
+      const outcome = await signInWithGoogleWorkspace();
+      if (outcome.redirected) {
+        redirected = true;
+        return;
+      }
+      setHasDriveToken(Boolean(outcome.accessToken));
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : '';
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError('Google sign-in could not be completed. Please try again.');
+      const formatted = formatFirebaseAuthError(err);
+      if (formatted.code !== 'auth/popup-closed-by-user') {
+        setAuthError(formatted.userMessage);
       }
     } finally {
-      setIsSigningIn(false);
+      if (!redirected) {
+        setIsSigningIn(false);
+      }
     }
   };
 
@@ -1181,9 +1203,14 @@ export function AdminDashboard() {
   };
 
   const handleConnectDrive = async (): Promise<string | null> => {
+    if (isGoogleAuthInFlight()) return null;
     setExportActionError(null);
     try {
-      const { accessToken } = await signInWithGoogleWorkspace();
+      const outcome = await signInWithGoogleWorkspace();
+      if (outcome.redirected) {
+        return null;
+      }
+      const accessToken = outcome.accessToken ?? null;
       setHasDriveToken(Boolean(accessToken));
       if (!accessToken) {
         setExportActionError(
@@ -1192,9 +1219,9 @@ export function AdminDashboard() {
       }
       return accessToken;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : '';
-      if (!msg.includes('popup-closed-by-user')) {
-        setExportActionError('Could not connect Google Drive. Please try again.');
+      const formatted = formatFirebaseAuthError(err);
+      if (formatted.code !== 'auth/popup-closed-by-user') {
+        setExportActionError(formatted.userMessage);
       }
       return null;
     }
@@ -1407,17 +1434,21 @@ export function AdminDashboard() {
               className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] p-3.5 space-y-2.5 text-xs text-[#52525B] dark:text-[#A1A1AA]"
             >
               <p className="leading-relaxed">
-                Required sign-in cookies are unavailable because this page was opened from a local file or cookies are blocked. Open the hosted HTTPS app in your browser to sign in.
+                {shouldShowOpenInBrowserLink()
+                  ? 'Required sign-in cookies are unavailable because this page was opened from a local file or embedded window. Open the hosted HTTPS app in your browser to sign in.'
+                  : 'Cookies or site storage are disabled in your browser settings. Enable cookies for this site and reload to sign in.'}
               </p>
-              <a
-                href={getHostedAppUrl()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[44px] w-full px-4 rounded-xl bg-[var(--accent-bg)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
-              >
-                <span>Open in browser</span>
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              </a>
+              {shouldShowOpenInBrowserLink() && (
+                <a
+                  href={getHostedAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] w-full px-4 rounded-xl bg-[var(--accent-bg)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <span>Open in browser</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                </a>
+              )}
             </div>
           )}
 

@@ -220,6 +220,7 @@ interface AssistantViewProps {
   onStopGeneration?: () => void;
   onRetryLastMessage: () => void;
   isKeyboardOpen?: boolean;
+  keyboardHeight?: number;
   onNavigate: (tab: ActiveTab) => void;
   onConfigUpdated: (next: PublicBakeryConfig) => void;
   onOpenContactForm: () => void;
@@ -281,6 +282,7 @@ export function AssistantView({
   onStopGeneration,
   onRetryLastMessage,
   isKeyboardOpen = false,
+  keyboardHeight = 0,
   onNavigate,
   onConfigUpdated,
   onOpenContactForm,
@@ -616,7 +618,7 @@ export function AssistantView({
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [isKeyboardOpen, messages.length]);
+  }, [isKeyboardOpen, keyboardHeight, messages.length]);
 
   useEffect(() => {
     return () => {
@@ -851,7 +853,7 @@ export function AssistantView({
   let sidebarStaggerIndex = 0;
 
   const sidebarContent = (
-    <div className="flex flex-col h-full min-h-0 overflow-y-auto touch-scroll bg-zinc-50 dark:bg-[#1B1B19] border-r border-zinc-200 dark:border-[#343431]">
+    <div className="flex flex-col h-full min-h-0 overflow-y-auto touch-scroll bg-zinc-50 dark:bg-[#161616] border-r border-zinc-200 dark:border-[#2A2A2A]">
       {/* Sidebar Top: Brand & New Chat */}
       <div className="shrink-0 p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -1223,7 +1225,7 @@ export function AssistantView({
           ? INSTANT_TRANSITION
           : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
       }
-      className="flex flex-1 min-h-0 h-full w-full overflow-hidden safe-x bg-white dark:bg-[#141413] text-[#141413] dark:text-[#FAFAFA]"
+      className="flex flex-1 min-h-0 h-full w-full overflow-hidden safe-x bg-white dark:bg-[#111111] text-[#141413] dark:text-[#F5F4F0]"
     >
       {/* Desktop Left Sidebar */}
       <aside aria-label="Chat history" className="hidden lg:block w-[264px] shrink-0 h-full safe-top safe-bottom">
@@ -1240,7 +1242,7 @@ export function AssistantView({
               exit={{ opacity: 0 }}
               transition={effectiveMotion === 'off' ? INSTANT_TRANSITION : REDUCED_MOTION_TRANSITION}
               onClick={() => setMobileSidebarOpen(false)}
-              className="fixed inset-0 bg-black/70"
+              className="fixed inset-0 bg-black/75"
             />
             <motion.aside
               aria-label="Chat history drawer"
@@ -1248,7 +1250,7 @@ export function AssistantView({
               animate={isFullMotion ? { x: 0 } : { opacity: 1 }}
               exit={isFullMotion ? { x: -280 } : { opacity: 0 }}
               transition={navTransition}
-              className="relative z-50 w-[280px] max-w-[85vw] h-full min-h-0 flex flex-col safe-top safe-bottom"
+              className="relative z-50 w-[280px] max-w-[85vw] h-full min-h-0 flex flex-col bg-[#161616] safe-top safe-bottom"
             >
               {sidebarContent}
             </motion.aside>
@@ -1257,51 +1259,52 @@ export function AssistantView({
       </AnimatePresence>
 
       {/* Main Conversation Column */}
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full">
-        {/* Minimal Calm Header */}
-        <header className="h-12 md:h-14 shrink-0 safe-top-header px-3 sm:px-6 border-b border-[#E4E4E7] dark:border-[#343431]/80 flex items-center justify-between gap-2 sm:gap-4 bg-white dark:bg-[#141413]">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <motion.button
-              type="button"
-              whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-              transition={microTransition}
-              onClick={() => setMobileSidebarOpen(true)}
-              aria-label="Open chat history"
-              className="lg:hidden min-h-[40px] min-w-[40px] -ml-1 rounded-xl flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer shrink-0"
-            >
-              <Menu className="w-5 h-5" aria-hidden="true" />
-            </motion.button>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <h1 className="font-display text-sm sm:text-[15px] md:text-sm font-semibold md:font-medium leading-tight text-[#141413] dark:text-[#FAFAFA] whitespace-nowrap shrink-0 sm:shrink sm:truncate">
-                  <span className="sm:hidden">{assistantName}</span>
-                  <span className="hidden sm:inline">
-                    {activeThread?.title && activeThread.title !== 'New conversation'
-                      ? activeThread.title
-                      : 'New conversation'}
-                  </span>
-                </h1>
-                <LiveStatusBadge variant="compact" />
-              </div>
-              <div className="hidden sm:flex items-center gap-1.5 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => openVexModelSheet('models')}
-                  aria-label={`Active model: ${activeVexModelConfig.name}. Switch model or view quota`}
-                  className="min-h-[40px] md:min-h-0 py-0.5 md:py-0 inline-flex items-center gap-1.5 text-sm md:text-xs leading-snug md:leading-tight font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer text-left max-w-full min-w-0"
-                >
-                  <span className="truncate whitespace-nowrap font-semibold text-zinc-900 dark:text-zinc-100">
-                    {activeVexModelConfig.name}
-                  </span>
-                  <span aria-hidden="true" className="hidden sm:inline opacity-40">·</span>
-                  <span className="hidden sm:inline truncate whitespace-nowrap tabular-nums">
-                    {activeVexBalance ? formatQuotaPct(activeVexBalance.remainingBps) : '100%'} left
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" aria-hidden="true" />
-                </button>
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full bg-white dark:bg-[#111111]">
+        {/* Full-screen Safe-Area Header (padding applied outside inner bar height so Android status bar never overlaps) */}
+        <header className="shrink-0 safe-top-header border-b border-[#E4E4E7] dark:border-[#242424] bg-white dark:bg-[#111111] z-30">
+          <div className="h-[52px] md:h-14 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <motion.button
+                type="button"
+                whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
+                transition={microTransition}
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open chat history"
+                className="lg:hidden min-h-[42px] min-w-[42px] -ml-1.5 rounded-xl flex items-center justify-center text-[#52525B] dark:text-[#D4D3CE] hover:text-[#141413] dark:hover:text-[#F5F4F0] hover:bg-zinc-100 dark:hover:bg-[#1D1D1D] cursor-pointer shrink-0 transition-colors"
+              >
+                <Menu className="w-[21px] h-[21px]" aria-hidden="true" />
+              </motion.button>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h1 className="font-display text-[17px] sm:text-[15px] md:text-sm font-semibold md:font-medium leading-tight text-[#141413] dark:text-[#F5F4F0] whitespace-nowrap shrink-0 sm:shrink sm:truncate">
+                    <span className="sm:hidden">{assistantName}</span>
+                    <span className="hidden sm:inline">
+                      {activeThread?.title && activeThread.title !== 'New conversation'
+                        ? activeThread.title
+                        : 'New conversation'}
+                    </span>
+                  </h1>
+                  <LiveStatusBadge variant="compact" />
+                </div>
+                <div className="hidden sm:flex items-center gap-1.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => openVexModelSheet('models')}
+                    aria-label={`Active model: ${activeVexModelConfig.name}. Switch model or view quota`}
+                    className="min-h-[40px] md:min-h-0 py-0.5 md:py-0 inline-flex items-center gap-1.5 text-sm md:text-xs leading-snug md:leading-tight font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer text-left max-w-full min-w-0"
+                  >
+                    <span className="truncate whitespace-nowrap font-semibold text-zinc-900 dark:text-zinc-100">
+                      {activeVexModelConfig.name}
+                    </span>
+                    <span aria-hidden="true" className="hidden sm:inline opacity-40">·</span>
+                    <span className="hidden sm:inline truncate whitespace-nowrap tabular-nums">
+                      {activeVexBalance ? formatQuotaPct(activeVexBalance.remainingBps) : '100%'} left
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
 
           <motion.div
             initial={effectiveMotion === 'off' ? false : { opacity: 0, y: -4 }}
@@ -1468,7 +1471,7 @@ export function AssistantView({
                   transition={microTransition}
                   onClick={onSignOut}
                   aria-label="Sign out"
-                  className="min-h-[44px] min-w-[40px] sm:min-w-[44px] px-2.5 sm:px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1B1B19] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-sm md:text-xs font-medium text-[#141413] dark:text-[#FAFAFA] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150"
+                  className="min-h-[38px] sm:min-h-[40px] min-w-[38px] sm:min-w-[44px] px-2.5 sm:px-3 rounded-full sm:rounded-xl border border-[#E4E4E7] dark:border-[#2E2E2E] bg-[#F4F4F5] dark:bg-[#1D1D1D] hover:bg-[#E4E4E7] dark:hover:bg-[#262626] text-sm md:text-xs font-medium text-[#141413] dark:text-[#FAFAFA] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150"
                 >
                   <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">Sign out</span>
@@ -1480,7 +1483,7 @@ export function AssistantView({
                 whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
                 transition={microTransition}
                 onClick={() => onOpenAuth('signup')}
-                className="min-h-[40px] sm:min-h-[44px] px-3 sm:px-4 rounded-xl bg-[var(--accent-bg)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-xs sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150 shrink-0"
+                className="min-h-[36px] sm:min-h-[40px] px-3.5 sm:px-4 rounded-full sm:rounded-xl bg-[var(--accent-bg)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-[13px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150 shrink-0"
               >
                 <UserPlus className="hidden sm:inline w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Sign up</span>
@@ -1493,11 +1496,12 @@ export function AssistantView({
               transition={microTransition}
               onClick={() => setStaffSettingsOpen(true)}
               aria-label="Settings"
-              className="hidden sm:flex min-h-[40px] min-w-[40px] sm:min-w-[44px] rounded-xl items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#1B1B19] cursor-pointer transition-colors duration-150 shrink-0"
+              className="hidden sm:flex min-h-[40px] min-w-[40px] sm:min-w-[44px] rounded-xl items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#1D1D1D] cursor-pointer transition-colors duration-150 shrink-0"
             >
               <Settings className="w-4 h-4" aria-hidden="true" />
             </motion.button>
           </motion.div>
+          </div>
         </header>
 
         {/* "What's new" One-Line Banner */}
@@ -1531,8 +1535,8 @@ export function AssistantView({
           <main
             ref={messagesContainerRef}
             onScroll={handleMessagesScroll}
-            className={`flex-1 min-h-0 overflow-y-auto overflow-x-clip touch-scroll overscroll-y-auto ${
-              messages.length === 0 ? 'flex flex-col' : 'pt-4 pb-4 sm:pt-6 sm:pb-6'
+            className={`flex-1 min-h-0 overflow-y-auto overflow-x-clip touch-scroll overscroll-y-contain ${
+              messages.length === 0 ? 'flex flex-col' : 'pt-3 pb-3 sm:pt-5 sm:pb-5'
             }`}
           >
             <ChatMessageList
@@ -1565,7 +1569,7 @@ export function AssistantView({
                 exit={{ opacity: 0, y: 6 }}
                 onClick={scrollToLatestMessage}
                 aria-label="Scroll to latest message"
-                className="absolute bottom-3 right-4 sm:right-6 z-20 min-h-[38px] px-3 rounded-xl border border-[#D97757]/40 bg-[#1B1B19]/95 text-[#D97757] shadow-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#20201E]"
+                className="absolute bottom-3 right-3 sm:right-6 z-20 min-h-[38px] px-3 rounded-full border border-[#2E2E2E] bg-[#1D1D1D]/95 text-[#D97757] shadow-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#262626]"
               >
                 <ChevronDown className="w-4 h-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Latest</span>
@@ -1574,7 +1578,7 @@ export function AssistantView({
           </AnimatePresence>
         </div>
 
-        {/* Pinned Claude-Style Pill Composer */}
+        {/* Seamless Floating Bottom Composer */}
         <motion.footer
           initial={effectiveMotion === 'off' ? false : { opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1584,10 +1588,10 @@ export function AssistantView({
               : { duration: 0.38, delay: 0.08, ease: [0.22, 1, 0.36, 1] }
           }
           style={{ willChange: 'transform, opacity' }}
-          className={`shrink-0 px-3 sm:px-4 pt-2 bg-[#161615] transition-[padding] duration-200 ease-out ${
+          className={`shrink-0 px-2.5 sm:px-4 pt-1.5 bg-white dark:bg-[#111111] transition-[padding] duration-200 ease-out ${
             isKeyboardOpen
               ? 'pb-2'
-              : 'pb-[max(10px,env(safe-area-inset-bottom,0px))]'
+              : 'pb-[max(10px,var(--vex-safe-bottom-resolved,env(safe-area-inset-bottom,0px)))]'
           }`}
         >
           <div className="max-w-3xl mx-auto w-full min-w-0 relative">

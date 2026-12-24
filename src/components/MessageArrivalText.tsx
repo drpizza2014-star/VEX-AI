@@ -57,8 +57,8 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   );
 
   return (
-    <div className="my-2.5 w-full max-w-full overflow-hidden rounded-xl border border-zinc-800 bg-[#141413] text-zinc-100">
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-zinc-800 bg-[#1B1B19]">
+    <div className="my-2.5 w-full max-w-full overflow-hidden rounded-xl border border-[#2A2A2A] bg-[#111111] text-zinc-100">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-[#2A2A2A] bg-[#171717]">
         <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#D97757] truncate">
           {displayLang}
         </span>

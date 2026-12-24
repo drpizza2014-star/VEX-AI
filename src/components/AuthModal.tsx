@@ -14,7 +14,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useSettings } from '../context/SettingsContext.tsx';
 import {
   clearGmailSignupAccessToken,
+  formatFirebaseAuthError,
   getGmailSignupAccessToken,
+  isGoogleAuthInFlight,
   signInWithGoogleIdentity,
   signInWithGoogleSignup,
 } from '../lib/firebase.ts';
@@ -25,6 +27,7 @@ import {
   crustAuthHeaders,
   getHostedAppUrl,
   isLocalFileContext,
+  shouldShowOpenInBrowserLink,
 } from '../lib/runtimeOrigin.ts';
 import {
   INSTANT_TRANSITION,
@@ -37,9 +40,19 @@ import type { AuthUser, TokenBalanceInfo } from '../types/crust.ts';
 export type AuthModalMode = 'signup' | 'login' | 'reset';
 type SignupStep = 'choose' | 'verify_google_code';
 
+export interface PendingGoogleSignupChallenge {
+  challengeId: string;
+  email: string;
+  resendCooldownSeconds?: number;
+  resendsRemaining?: number | null;
+}
+
 interface AuthModalProps {
   open: boolean;
   initialMode?: AuthModalMode;
+  initialRedirectError?: string | null;
+  initialExistingAccountEmail?: string | null;
+  initialGoogleSignupChallenge?: PendingGoogleSignupChallenge | null;
   onClose: () => void;
   onAuthSuccess: (
     user: AuthUser,
@@ -198,6 +211,9 @@ function GoogleLogoIcon() {
 export function AuthModal({
   open,
   initialMode = 'signup',
+  initialRedirectError = null,
+  initialExistingAccountEmail = null,
+  initialGoogleSignupChallenge = null,
   onClose,
   onAuthSuccess,
 }: AuthModalProps) {
@@ -268,24 +284,42 @@ export function AuthModal({
     if (!open) return;
     completedInModalRef.current = false;
     setMode(initialMode);
-    setSignupStep('choose');
     setEmailSignupExpanded(initialMode !== 'signup');
     setFieldErrors({});
     setTouched({ email: false, password: false });
-    setChallengeId(null);
-    setPendingGmail('');
+    if (initialGoogleSignupChallenge && initialMode === 'signup') {
+      setSignupStep('verify_google_code');
+      setChallengeId(initialGoogleSignupChallenge.challengeId);
+      setPendingGmail(initialGoogleSignupChallenge.email);
+      setResendSecondsLeft(initialGoogleSignupChallenge.resendCooldownSeconds ?? 30);
+      setResendsRemaining(
+        typeof initialGoogleSignupChallenge.resendsRemaining === 'number'
+          ? initialGoogleSignupChallenge.resendsRemaining
+          : null
+      );
+    } else {
+      setSignupStep('choose');
+      setChallengeId(null);
+      setPendingGmail('');
+      setResendSecondsLeft(0);
+      setResendsRemaining(null);
+    }
     setCodeDigits(EMPTY_DIGITS);
-    setResendSecondsLeft(0);
-    setResendsRemaining(null);
     setCodeErrorCanResend(false);
     setHourlyLimitReached(false);
-    setServerError(null);
-    setExistingAccountEmail(null);
+    setServerError(initialRedirectError ?? null);
+    setExistingAccountEmail(initialExistingAccountEmail ?? null);
     setSuccessMessage(null);
     setCookieFallbackOpen(areBrowserCookiesBlocked() || isLocalFileContext());
     setShowPassword(false);
     trackSignupEvent('modal_opened');
-  }, [open, initialMode]);
+  }, [
+    open,
+    initialMode,
+    initialRedirectError,
+    initialExistingAccountEmail,
+    initialGoogleSignupChallenge,
+  ]);
 
   useEffect(() => {
     if (!open || resendSecondsLeft <= 0) return;
@@ -509,6 +543,9 @@ export function AuthModal({
   };
 
   const handleGoogleContinue = async () => {
+    if (isGoogleLoading || isGoogleAuthInFlight()) {
+      return;
+    }
     setServerError(null);
     setExistingAccountEmail(null);
     setSuccessMessage(null);
@@ -527,9 +564,19 @@ export function AuthModal({
       trackSignupEvent('google_started');
     }
 
+    let redirectedToGoogle = false;
     try {
       if (mode === 'signup') {
-        const { idToken, accessToken } = await signInWithGoogleSignup();
+        const authOutcome = await signInWithGoogleSignup();
+        if (authOutcome.redirected) {
+          redirectedToGoogle = true;
+          return;
+        }
+        const { idToken, accessToken } = authOutcome;
+        if (!idToken) {
+          setServerError('Google sign-in did not return an identity token. Please try again.');
+          return;
+        }
         const res = await fetch(apiUrl('/api/auth/google/start-signup'), {
           method: 'POST',
           credentials: 'include',
@@ -537,7 +584,7 @@ export function AuthModal({
             'Content-Type': 'application/json',
             'X-Device-Id': getOrCreateDeviceId(),
           }),
-          body: JSON.stringify({ idToken, accessToken }),
+          body: JSON.stringify({ idToken, accessToken: accessToken ?? '' }),
         });
         const data = (await res.json()) as {
           ok?: boolean;
@@ -578,7 +625,16 @@ export function AuthModal({
         setHourlyLimitReached(false);
         setSignupStep('verify_google_code');
       } else {
-        const { idToken } = await signInWithGoogleIdentity();
+        const authOutcome = await signInWithGoogleIdentity({ rememberMe });
+        if (authOutcome.redirected) {
+          redirectedToGoogle = true;
+          return;
+        }
+        const { idToken } = authOutcome;
+        if (!idToken) {
+          setServerError('Google sign-in did not return an identity token. Please try again.');
+          return;
+        }
         const res = await fetch(apiUrl('/api/auth/google'), {
           method: 'POST',
           credentials: 'include',
@@ -610,27 +666,13 @@ export function AuthModal({
         onAuthSuccess(data.user, data.token, data.cookieSet, data.balance ?? null);
       }
     } catch (err: unknown) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code)
-          : '';
-      if (code.includes('popup-closed-by-user')) {
-        setServerError('Google sign-in was cancelled before finishing.');
-      } else if (code.includes('popup-blocked')) {
-        setCookieFallbackOpen(true);
-        setServerError(
-          'Your browser blocked the Google pop-up window. Allow pop-ups or open the hosted page in your browser.'
-        );
-      } else if (code.includes('web-storage-unsupported') || code.includes('unauthorized-domain')) {
-        setCookieFallbackOpen(true);
-        setServerError(
-          'Browser storage is restricted here. Open the hosted app in your browser to sign in with Google.'
-        );
-      } else {
-        setServerError('Unable to reach Google sign-in right now. Please try again.');
-      }
+      const formatted = formatFirebaseAuthError(err);
+      setCookieFallbackOpen(formatted.showCookieHelp);
+      setServerError(formatted.userMessage);
     } finally {
-      setIsGoogleLoading(false);
+      if (!redirectedToGoogle) {
+        setIsGoogleLoading(false);
+      }
     }
   };
 
@@ -803,7 +845,10 @@ export function AuthModal({
       let accessToken = getGmailSignupAccessToken();
       if (!accessToken) {
         const refreshed = await signInWithGoogleSignup();
-        accessToken = refreshed.accessToken;
+        if (refreshed.redirected) {
+          return;
+        }
+        accessToken = refreshed.accessToken ?? null;
       }
 
       const res = await fetch(apiUrl('/api/auth/google/resend-code'), {
@@ -989,17 +1034,21 @@ export function AuthModal({
                 className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] px-4 py-3 space-y-2.5 text-sm text-[#52525B] dark:text-[#A1A1AA]"
               >
                 <p className="leading-relaxed">
-                  Required sign-in cookies are unavailable on this page (for example, when opened from a downloaded file or with cookies blocked). Open the hosted HTTPS app in your browser to sign in.
+                  {shouldShowOpenInBrowserLink()
+                    ? 'Required sign-in cookies are unavailable on this page (for example, when opened from a downloaded file or embedded frame). Open the hosted HTTPS app in your browser to sign in.'
+                    : 'Cookies or site storage are disabled in your browser settings. Enable cookies for this site and reload to sign in.'}
                 </p>
-                <a
-                  href={getHostedAppUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[48px] md:min-h-[44px] w-full px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-[#141413] dark:text-[#FAFAFA] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
-                >
-                  <span>Open in browser</span>
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                </a>
+                {shouldShowOpenInBrowserLink() && (
+                  <a
+                    href={getHostedAppUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[48px] md:min-h-[44px] w-full px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-[#141413] dark:text-[#FAFAFA] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <span>Open in browser</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                )}
               </div>
             )}
 

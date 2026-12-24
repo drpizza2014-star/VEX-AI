@@ -68,11 +68,11 @@ export function LiveStatusBadge({ variant = 'compact', className = '' }: LiveSta
         title={detailTitle}
         aria-live="polite"
         aria-label={`Service status: ${label}. ${detailTitle}`}
-        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-semibold tracking-[0.04em] whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-85 ${BORDER_CLASS[status]} ${TEXT_CLASS[status]} ${className}`}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 min-h-[24px] rounded-full border text-[10.5px] font-semibold tracking-[0.06em] whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-85 ${BORDER_CLASS[status]} ${TEXT_CLASS[status]} ${className}`}
       >
         <span
           aria-hidden="true"
-          className={`w-2 h-2 rounded-full shrink-0 ${DOT_CLASS[status]}`}
+          className={`w-1.5 h-1.5 rounded-full shrink-0 ${DOT_CLASS[status]}`}
         />
         <span>{label}</span>
       </button>

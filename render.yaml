@@ -19,6 +19,12 @@ services:
         value: "false"
       - key: GEMINI_API_KEY
         sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: VITE_APP_URL
+        sync: false
+      - key: VITE_FIREBASE_AUTH_DOMAIN
+        sync: false
       - key: APP_URL
         sync: false
       - key: ALLOWED_ORIGINS

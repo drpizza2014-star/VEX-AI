@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AssistantView } from './components/AssistantView.tsx';
 import { type DraftCommand } from './components/ChatComposer.tsx';
-import { AuthModal, type AuthModalMode } from './components/AuthModal.tsx';
+import { type AuthModalMode, AuthModal, type PendingGoogleSignupChallenge } from './components/AuthModal.tsx';
 import { ConfirmationSheet } from './components/ConfirmationSheet.tsx';
 import {
   ContactFormSheet,
@@ -83,7 +83,12 @@ import {
   type AiProviderPrefs,
 } from './config/aiProviders.ts';
 import { CRUST_PRESETS } from './data/presets.ts';
-import { signOutFirebaseAccount } from './lib/firebase.ts';
+import { getOrCreateDeviceId } from './lib/deviceId.ts';
+import {
+  consumePendingGoogleRedirectResult,
+  formatFirebaseAuthError,
+  signOutFirebaseAccount,
+} from './lib/firebase.ts';
 import {
   type LoadFailureDetails,
   copyTextToClipboard,
@@ -428,6 +433,10 @@ function CrustWorkspace() {
   const [contactFormError, setContactFormError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signup');
+  const [authRedirectError, setAuthRedirectError] = useState<string | null>(null);
+  const [authExistingAccountEmail, setAuthExistingAccountEmail] = useState<string | null>(null);
+  const [authGoogleSignupChallenge, setAuthGoogleSignupChallenge] =
+    useState<PendingGoogleSignupChallenge | null>(null);
   // Keep user session strictly in memory (never localStorage/sessionStorage)
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
@@ -878,9 +887,141 @@ function CrustWorkspace() {
   };
 
   const openAuthModal = (mode: AuthModalMode = 'signup') => {
+    setAuthRedirectError(null);
+    setAuthExistingAccountEmail(null);
+    setAuthGoogleSignupChallenge(null);
     setAuthModalMode(mode);
     setAuthModalOpen(true);
   };
+
+  useEffect(() => {
+    let active = true;
+    void consumePendingGoogleRedirectResult().then(async (outcome) => {
+      if (!active || outcome.status === 'none') return;
+      if (outcome.status === 'error') {
+        if (outcome.flow === 'workspace') return;
+        const formatted = formatFirebaseAuthError(outcome.error);
+        setAuthModalMode(outcome.flow === 'signup' ? 'signup' : 'login');
+        setAuthRedirectError(formatted.userMessage);
+        setAuthExistingAccountEmail(null);
+        setAuthGoogleSignupChallenge(null);
+        setAuthModalOpen(true);
+        return;
+      }
+
+      if (outcome.flow === 'workspace') {
+        return;
+      }
+
+      if (outcome.flow === 'signup') {
+        try {
+          const res = await fetch(apiUrl('/api/auth/google/start-signup'), {
+            method: 'POST',
+            credentials: 'include',
+            headers: crustAuthHeaders({
+              'Content-Type': 'application/json',
+              'X-Device-Id': getOrCreateDeviceId(),
+            }),
+            body: JSON.stringify({
+              idToken: outcome.idToken,
+              accessToken: outcome.accessToken ?? '',
+            }),
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            code?: string;
+            email?: string;
+            challengeId?: string;
+            resendCooldownSeconds?: number;
+            resendsRemaining?: number;
+            error?: string;
+          };
+          if (!active) return;
+          if (!res.ok || !data.ok || !data.challengeId || !data.email) {
+            setAuthModalMode('signup');
+            setAuthGoogleSignupChallenge(null);
+            setAuthExistingAccountEmail(
+              res.status === 409 || data.code === 'EMAIL_EXISTS' ? data.email || '' : null
+            );
+            setAuthRedirectError(
+              data.error || 'Could not start Gmail verification right now. Please try again.'
+            );
+            setAuthModalOpen(true);
+            return;
+          }
+          setAuthModalMode('signup');
+          setAuthRedirectError(null);
+          setAuthExistingAccountEmail(null);
+          setAuthGoogleSignupChallenge({
+            challengeId: data.challengeId,
+            email: data.email,
+            resendCooldownSeconds: data.resendCooldownSeconds,
+            resendsRemaining:
+              typeof data.resendsRemaining === 'number' ? data.resendsRemaining : null,
+          });
+          setAuthModalOpen(true);
+        } catch {
+          if (!active) return;
+          setAuthModalMode('signup');
+          setAuthRedirectError('Network error while completing Google sign-up. Please try again.');
+          setAuthModalOpen(true);
+        }
+        return;
+      }
+
+      try {
+        const res = await fetch(apiUrl('/api/auth/google'), {
+          method: 'POST',
+          credentials: 'include',
+          headers: crustAuthHeaders({
+            'Content-Type': 'application/json',
+            'X-Device-Id': getOrCreateDeviceId(),
+          }),
+          body: JSON.stringify({
+            idToken: outcome.idToken,
+            rememberMe: outcome.rememberMe,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          cookieSet?: boolean;
+          token?: string;
+          user?: AuthUser;
+          balance?: TokenBalanceInfo;
+        };
+        if (!active) return;
+        if (!res.ok || !data.ok || !data.user || !data.token) {
+          setAuthModalMode('login');
+          setAuthRedirectError(
+            data.error || 'Google sign-in could not be verified. Please try again.'
+          );
+          setAuthModalOpen(true);
+          return;
+        }
+        setCurrentUser(data.user);
+        setAuthToken(data.token);
+        setModelSelectionError(null);
+        if (data.balance) {
+          setTokenBalance(data.balance);
+        }
+        if (data.cookieSet === false && areBrowserCookiesBlocked()) {
+          setCookieIssueReason(
+            'Sign-in succeeded in memory, but browser cookies are blocked on this origin. Open the hosted HTTPS app in your browser to keep cookies working.'
+          );
+        }
+        setAuthModalOpen(false);
+      } catch {
+        if (!active) return;
+        setAuthModalMode('login');
+        setAuthRedirectError('Network error while completing Google sign-in. Please try again.');
+        setAuthModalOpen(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const selectedModelId: CrustModelId =
     currentUser?.selectedModelId === 'crust-nova-budget' &&
@@ -2152,8 +2293,8 @@ function CrustWorkspace() {
             }
           : undefined
       }
-      className={`app-shell bg-white dark:bg-[#141413] text-zinc-950 dark:text-zinc-50 ${
-        isFixedViewportTab ? 'h-dvh flex flex-col overflow-hidden' : ''
+      className={`app-shell bg-white dark:bg-[#111111] text-zinc-950 dark:text-zinc-50 ${
+        isFixedViewportTab ? 'app-shell-fixed h-dvh flex flex-col overflow-hidden' : ''
       }`}
     >
       {!isOnline && (
@@ -2287,6 +2428,7 @@ function CrustWorkspace() {
               onStopGeneration={handleStopGeneration}
               onRetryLastMessage={() => void handleRetryLastMessage()}
               isKeyboardOpen={keyboardViewport.isKeyboardOpen}
+              keyboardHeight={keyboardViewport.keyboardHeight}
               onNavigate={handleSelectTab}
               onConfigUpdated={(next) => setBakeryConfig(next)}
               onOpenContactForm={() => {
@@ -2475,7 +2617,15 @@ function CrustWorkspace() {
       <AuthModal
         open={authModalOpen}
         initialMode={authModalMode}
-        onClose={() => setAuthModalOpen(false)}
+        initialRedirectError={authRedirectError}
+        initialExistingAccountEmail={authExistingAccountEmail}
+        initialGoogleSignupChallenge={authGoogleSignupChallenge}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setAuthRedirectError(null);
+          setAuthExistingAccountEmail(null);
+          setAuthGoogleSignupChallenge(null);
+        }}
         onAuthSuccess={(user, token, cookieSet, balance) => {
           setCurrentUser(user);
           setAuthToken(token);
@@ -2489,6 +2639,9 @@ function CrustWorkspace() {
             );
           }
           setAuthModalOpen(false);
+          setAuthRedirectError(null);
+          setAuthExistingAccountEmail(null);
+          setAuthGoogleSignupChallenge(null);
         }}
       />
 

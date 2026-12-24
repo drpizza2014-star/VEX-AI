@@ -547,6 +547,12 @@ function addOriginWithWwwVariant(rawUrl: string): void {
     // Ignore malformed origin URL
   }
 }
+if (process.env.VITE_APP_URL?.trim()) {
+  addOriginWithWwwVariant(process.env.VITE_APP_URL);
+}
+if (process.env.VITE_PUBLIC_APP_URL?.trim()) {
+  addOriginWithWwwVariant(process.env.VITE_PUBLIC_APP_URL);
+}
 if (process.env.APP_URL?.trim()) {
   addOriginWithWwwVariant(process.env.APP_URL);
 }
@@ -591,6 +597,7 @@ function isAllowedCorsOrigin(origin: string | undefined, req: express.Request): 
 }
 
 app.use((req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   const origin = req.headers.origin;
   if (origin && isAllowedCorsOrigin(origin, req)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -7909,6 +7916,7 @@ app.get('/manifest.webmanifest', (req, res) => {
   const liveOrigin = resolveProductionAppUrl([
     process.env.VITE_APP_URL,
     process.env.VITE_PUBLIC_APP_URL,
+    process.env.RENDER_EXTERNAL_URL,
     process.env.APP_URL,
     hostOrigin,
   ]);
@@ -8319,9 +8327,20 @@ app.post('/api/auth/google/start-signup', async (req, res) => {
       resendCooldownSeconds: Math.floor(OTP_RESEND_COOLDOWN_MS / 1000),
       resendsRemaining: Math.max(0, OTP_MAX_SENDS_PER_HOUR - store.sendTimestampsByEmail[email].length),
     });
-  } catch {
+  } catch (err: unknown) {
+    const errObj = err as { code?: unknown; message?: unknown } | null;
+    const code = typeof errObj?.code === 'string' ? errObj.code : '';
+    console.error('[VEX AI Auth Verify Error]', {
+      route: '/api/auth/google/start-signup',
+      code: code || 'unknown',
+      message: typeof errObj?.message === 'string' ? errObj.message : 'Verification failed',
+    });
+    const isExpired = code.includes('id-token-expired');
     res.status(401).json({
-      error: 'Could not verify your Google selection. Please try again.',
+      code: isExpired ? 'ID_TOKEN_EXPIRED' : 'GOOGLE_TOKEN_INVALID',
+      error: isExpired
+        ? 'Your Google sign-in session expired before verification completed. Please try again.'
+        : 'Could not verify your Google selection. Please try again.',
     });
   }
 });
@@ -8684,9 +8703,20 @@ app.post('/api/auth/google', async (req, res) => {
       user: publicUser,
       balance,
     });
-  } catch {
+  } catch (err: unknown) {
+    const errObj = err as { code?: unknown; message?: unknown } | null;
+    const code = typeof errObj?.code === 'string' ? errObj.code : '';
+    console.error('[VEX AI Auth Verify Error]', {
+      route: '/api/auth/google',
+      code: code || 'unknown',
+      message: typeof errObj?.message === 'string' ? errObj.message : 'Verification failed',
+    });
+    const isExpired = code.includes('id-token-expired');
     res.status(401).json({
-      error: 'Could not verify your Google sign-in. Please try again.',
+      code: isExpired ? 'ID_TOKEN_EXPIRED' : 'GOOGLE_TOKEN_INVALID',
+      error: isExpired
+        ? 'Your Google sign-in session expired before verification completed. Please try again.'
+        : 'Could not verify your Google sign-in. Please try again.',
     });
   }
 });
@@ -9260,6 +9290,7 @@ function resolvePublicAppBaseUrl(req?: express.Request): string {
   const fromConfig = resolveProductionAppUrl([
     process.env.VITE_APP_URL,
     process.env.VITE_PUBLIC_APP_URL,
+    process.env.RENDER_EXTERNAL_URL,
     process.env.APP_URL,
   ]);
   if (
@@ -15650,6 +15681,90 @@ async function startServer() {
   setInterval(tickHourlyGrants, 60 * 1000).unref();
   setInterval(tickDailyStatusCheck, 60 * 1000).unref();
   setInterval(tickBackupAndCleanup, 15 * 60 * 1000).unref();
+
+  // Reverse-proxy Firebase Auth helper endpoints (/__/auth/* and /__/firebase/*) so
+  // same-origin authDomain configurations and auth handler paths never fall through to SPA index.html.
+  const configuredFirebaseAuthHost = (() => {
+    try {
+      if (!fs.existsSync(FIREBASE_CONFIG_PATH)) return null;
+      const parsed = JSON.parse(fs.readFileSync(FIREBASE_CONFIG_PATH, 'utf8')) as {
+        authDomain?: string;
+        projectId?: string;
+      };
+      const candidate = (
+        parsed.authDomain?.trim() ||
+        (parsed.projectId ? `${parsed.projectId.trim()}.firebaseapp.com` : '')
+      ).toLowerCase();
+      if (/^[a-z0-9-]+\.(?:firebaseapp\.com|web\.app)$/.test(candidate)) {
+        return candidate;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  })();
+
+  if (configuredFirebaseAuthHost) {
+    app.use(['/__/auth', '/__/firebase'], async (req, res) => {
+      if (!/^\/__\/(?:auth|firebase)(?:\/|$)/.test(req.originalUrl)) {
+        res.status(404).end();
+        return;
+      }
+      try {
+        const targetUrl = `https://${configuredFirebaseAuthHost}${req.originalUrl}`;
+        const forwardHeaders: Record<string, string> = {};
+        for (const key of ['accept', 'accept-language', 'content-type', 'user-agent', 'cookie']) {
+          const val = req.headers[key];
+          if (typeof val === 'string' && val) {
+            forwardHeaders[key] = val;
+          }
+        }
+        const method = req.method.toUpperCase();
+        let bodyBuffer: Buffer | undefined;
+        if (method !== 'GET' && method !== 'HEAD') {
+          const existingRaw = (req as { rawBody?: Buffer }).rawBody;
+          if (existingRaw) {
+            bodyBuffer = existingRaw;
+          } else if (!req.readableEnded) {
+            const chunks: Buffer[] = [];
+            for await (const chunk of req) {
+              chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+            }
+            if (chunks.length > 0) {
+              bodyBuffer = Buffer.concat(chunks);
+            }
+          }
+        }
+        const upstream = await fetch(targetUrl, {
+          method,
+          headers: forwardHeaders,
+          redirect: 'manual',
+          ...(bodyBuffer ? { body: bodyBuffer as unknown as BodyInit } : {}),
+        });
+        res.status(upstream.status);
+        upstream.headers.forEach((value, headerKey) => {
+          const lower = headerKey.toLowerCase();
+          if (
+            lower === 'content-encoding' ||
+            lower === 'content-length' ||
+            lower === 'transfer-encoding' ||
+            lower === 'connection'
+          ) {
+            return;
+          }
+          res.setHeader(headerKey, value);
+        });
+        if (req.originalUrl.startsWith('/__/auth')) {
+          res.setHeader('Cache-Control', 'no-store');
+        }
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        res.send(buf);
+      } catch (err) {
+        console.error('[VEX AI Firebase Auth Proxy Error]', err instanceof Error ? err.message : err);
+        res.status(502).type('text/plain').send('Upstream Firebase authentication service unavailable.');
+      }
+    });
+  }
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');

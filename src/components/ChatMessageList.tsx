@@ -88,47 +88,47 @@ export const ChatMessageList = React.memo(function ChatMessageList({
 
   if (messages.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center px-6 min-h-0 overflow-hidden">
+      <div className="flex-1 flex flex-col items-center justify-center px-5 min-h-0 overflow-hidden">
         <motion.div
           key="vex-greeting"
           initial={
             effectiveMotion === 'off'
               ? false
-              : { opacity: 0, y: 12, scale: 0.98 }
+              : { opacity: 0, y: 10, scale: 0.98 }
           }
           animate={
             effectiveMotion === 'off'
               ? { y: 0, scale: 1, opacity: 1 }
               : isKeyboardOpen
-              ? { y: -40, scale: 0.9, opacity: 0.98 }
+              ? { y: -6, scale: 0.94, opacity: 1 }
               : { y: 0, scale: 1, opacity: 1 }
           }
           transition={
             effectiveMotion === 'off'
               ? INSTANT_TRANSITION
-              : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+              : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
           }
-          className="flex flex-col items-center text-center gap-3.5 max-w-sm select-none"
+          className="flex flex-col items-center text-center gap-3 max-w-sm select-none"
         >
-          <VexLogoMark size={52} />
+          <VexLogoMark size={48} />
           <div className="space-y-1">
-            <h2 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight text-[#F5F4F0]">
+            <h2 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight text-zinc-950 dark:text-[#F5F4F0]">
               {currentUser?.name
                 ? `Hey, ${currentUser.name.split(' ')[0]}`
                 : 'How can I help?'}
             </h2>
             <motion.p
-              initial={effectiveMotion === 'off' ? false : { opacity: 0, y: 6 }}
+              initial={effectiveMotion === 'off' ? false : { opacity: 0, y: 4 }}
               animate={{
-                opacity: isKeyboardOpen ? 0 : 1,
-                y: isKeyboardOpen ? -6 : 0,
+                opacity: isKeyboardOpen ? 0.72 : 1,
+                y: 0,
               }}
               transition={
                 effectiveMotion === 'off'
                   ? INSTANT_TRANSITION
                   : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
               }
-              className="text-sm text-[#A5A49F]"
+              className="text-sm text-zinc-600 dark:text-[#A5A49F]"
             >
               Ask anything, write code, or attach a file.
             </motion.p>
@@ -140,7 +140,7 @@ export const ChatMessageList = React.memo(function ChatMessageList({
 
   return (
     <div className="app-container flex flex-col min-w-0">
-      <div className="space-y-6 sm:space-y-8">
+      <div className="space-y-4 sm:space-y-6">
         {visibleMessages.map((msg) =>
           msg.role === 'user' ? (
             <motion.div
@@ -160,7 +160,7 @@ export const ChatMessageList = React.memo(function ChatMessageList({
               }
               className="flex flex-col items-end"
             >
-              <div className="w-fit max-w-[88%] md:max-w-[78%] rounded-2xl rounded-br-sm bg-zinc-900 text-white dark:bg-[#20201E] dark:text-zinc-100 border border-zinc-800 dark:border-[#D97757]/25 px-4 py-3 text-[0.96875rem] leading-[1.5] space-y-2 break-words shadow-sm">
+              <div className="w-fit max-w-[85%] sm:max-w-[76%] rounded-[20px] rounded-br-[6px] bg-zinc-900 text-white dark:bg-[#1D1D1D] dark:text-[#F5F4F0] border border-zinc-800 dark:border-[#2E2E2E] px-4 py-2.5 text-[0.96875rem] leading-[1.5] space-y-2 break-words">
                 {msg.attachedPhotos && msg.attachedPhotos.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {msg.attachedPhotos.map((photo) => (
@@ -169,7 +169,7 @@ export const ChatMessageList = React.memo(function ChatMessageList({
                         url={photo.url}
                         alt={photo.name || 'Uploaded photo'}
                         authToken={authToken}
-                        className="w-28 h-28 object-cover rounded-xl border border-zinc-700"
+                        className="w-28 h-28 object-cover rounded-xl border border-[#2E2E2E]"
                       />
                     ))}
                   </div>
@@ -182,13 +182,13 @@ export const ChatMessageList = React.memo(function ChatMessageList({
           ) : (
             <article
               key={msg.id}
-              className={`w-full max-w-[96%] md:max-w-[88%] rounded-2xl bg-zinc-50 dark:bg-[#1B1B19] border border-zinc-200 dark:border-zinc-800/90 p-4 space-y-3 min-w-0 ${
+              className={`w-full max-w-full sm:max-w-[92%] rounded-[20px] bg-zinc-50 dark:bg-[#1D1D1D] border border-zinc-200 dark:border-[#2A2A2A] px-4 py-3.5 space-y-2.5 min-w-0 ${
                 msg.isNew && effectiveMotion !== 'off' ? 'vex-msg-enter' : ''
               }`}
             >
-              <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
+              <div className="text-xs font-medium text-zinc-500 dark:text-[#A5A49F] flex items-center gap-2">
                 <VexLogoMark size={18} />
-                <span className="font-display font-semibold tracking-[0.04em] text-zinc-950 dark:text-white">
+                <span className="font-display font-semibold tracking-[0.04em] text-zinc-950 dark:text-[#F5F4F0]">
                   {assistantName}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -196,8 +196,8 @@ export const ChatMessageList = React.memo(function ChatMessageList({
               </div>
 
               {msg.isError ? (
-                <div className="rounded-xl bg-white sm:bg-[#F4F4F5] dark:bg-[#141413] sm:dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] p-4 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-base md:text-[0.9375rem] leading-[1.45] md:leading-[1.5] text-[#141413] dark:text-[#FAFAFA] md:max-w-[56ch] break-words">
+                <div className="pt-0.5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[0.96875rem] md:text-[0.9375rem] leading-[1.5] text-[#141413] dark:text-[#F5F4F0] md:max-w-[56ch] break-words">
                     {msg.content}
                   </p>
                   <motion.button
@@ -206,9 +206,9 @@ export const ChatMessageList = React.memo(function ChatMessageList({
                     whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
                     transition={microTransition}
                     onClick={onRetryLastMessage}
-                    className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl bg-[var(--accent-bg)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-sm md:text-xs font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    className="min-h-[42px] px-4 rounded-xl bg-[var(--accent-bg)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-sm md:text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
-                    <RotateCcw className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" aria-hidden="true" />
+                    <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Try again</span>
                   </motion.button>
                 </div>
@@ -429,14 +429,14 @@ export const ChatMessageList = React.memo(function ChatMessageList({
 
         {showTypingIndicator && isLoading && !messages.some((m) => m.isStreaming) && (
           <div
-            className="vex-msg-enter w-fit rounded-2xl bg-zinc-50 dark:bg-[#1B1B19] border border-zinc-200 dark:border-[#343431] px-4 py-3"
+            className="vex-msg-enter w-fit rounded-[20px] bg-zinc-50 dark:bg-[#1D1D1D] border border-zinc-200 dark:border-[#2A2A2A] px-4 py-3"
             aria-live="polite"
             aria-label={`${assistantName} is thinking`}
           >
             <div className="text-xs font-medium text-zinc-500 dark:text-[#A5A49F] flex items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className="w-4 h-4 rounded-full border-2 border-[#343431] border-t-[#D97757] animate-spin shrink-0"
+                className="w-4 h-4 rounded-full border-2 border-[#2E2E2E] border-t-[#D97757] animate-spin shrink-0"
               />
               <span className="font-display font-semibold tracking-[0.04em] text-zinc-950 dark:text-[#F5F4F0]">
                 {assistantName}
