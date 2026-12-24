@@ -9,7 +9,7 @@
     <meta property="og:description" content="VEX AI — Your AI. Your intelligence. Your VEX. Fast, intelligent AI chat, code studio, and VEX Drive on desktop and mobile." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#09090B" />
+    <meta name="theme-color" content="#141413" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -20,9 +20,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   </head>
-  <body style="background:#09090B;color:#FAFAFA;margin:0;">
+  <body style="background:#141413;color:#F5F4F0;margin:0;">
     <noscript>
-      <div style="padding:24px;font-family:sans-serif;background:#09090B;color:#FAFAFA;min-height:100dvh;box-sizing:border-box;">
+      <div style="padding:24px;font-family:sans-serif;background:#141413;color:#F5F4F0;min-height:100dvh;box-sizing:border-box;">
         <strong>VEX AI requires JavaScript.</strong> Enable JavaScript in your browser to load the app.
       </div>
     </noscript>
@@ -55,8 +55,8 @@
           var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var isDark = pref === 'dark' || (pref === 'system' && sysDark);
           document.documentElement.classList.toggle('dark', isDark);
-          document.body.style.background = isDark ? '#09090B' : '#FFFFFF';
-          document.body.style.color = isDark ? '#FAFAFA' : '#09090B';
+          document.body.style.background = isDark ? '#141413' : '#FAF9F5';
+          document.body.style.color = isDark ? '#F5F4F0' : '#141413';
         } catch (e) {}
         window.__CRUST_MARK_READY__ = function () {
           bootFinished = true;
@@ -152,13 +152,13 @@
           }
           if (bootFinished || !root || root.childElementCount > 0) return;
           var isDark = document.documentElement.classList.contains('dark');
-          var bg = isDark ? '#09090B' : '#FFFFFF';
-          var cardBg = isDark ? '#111113' : '#FAFAFA';
-          var border = isDark ? '#27272A' : '#E4E4E7';
-          var fg = isDark ? '#FAFAFA' : '#09090B';
-          var muted = isDark ? '#A1A1AA' : '#52525B';
-          var primaryBg = isDark ? '#FFFFFF' : '#09090B';
-          var primaryFg = isDark ? '#09090B' : '#FFFFFF';
+          var bg = isDark ? '#141413' : '#FAF9F5';
+          var cardBg = isDark ? '#20201E' : '#FFFFFF';
+          var border = isDark ? '#343431' : '#DFDDD3';
+          var fg = isDark ? '#F5F4F0' : '#141413';
+          var muted = isDark ? '#A5A49F' : '#5C5B55';
+          var primaryBg = isDark ? '#D97757' : '#141413';
+          var primaryFg = isDark ? '#141413' : '#FAF9F5';
 
           var card = document.createElement('div');
           card.setAttribute('role', 'alert');

@@ -17,10 +17,10 @@ export function VexLogoMark({
   size?: number;
   inverted?: boolean;
 }) {
-  const bg = inverted ? '#FFFFFF' : '#09090B';
-  const stroke = inverted ? '#E4E4E7' : '#27272A';
-  const primary = inverted ? '#09090B' : '#FFFFFF';
-  const accent = inverted ? '#16A34A' : '#22C55E';
+  const bg = inverted ? '#F5F4F0' : '#141413';
+  const stroke = inverted ? '#DFDDD3' : '#343431';
+  const primary = inverted ? '#141413' : '#F5F4F0';
+  const accent = inverted ? '#C86A4B' : '#D97757';
 
   return (
     <svg
@@ -65,7 +65,7 @@ export const VexLogo: React.FC<VexLogoProps> = ({
       {showWordmark && (
         <span className="flex flex-col min-w-0 leading-none">
           <span className="font-display font-semibold tracking-[0.06em] text-[15px] text-zinc-950 dark:text-white whitespace-nowrap">
-            VEX <span className="font-semibold text-[#16A34A] dark:text-[#4ADE80]">AI</span>
+            VEX <span className="font-semibold text-[#C86A4B] dark:text-[#D97757]">AI</span>
           </span>
           {subtitle && (
             <span className="text-[11px] font-normal tracking-normal text-zinc-500 dark:text-zinc-400 mt-1 truncate">

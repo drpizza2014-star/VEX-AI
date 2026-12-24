@@ -118,25 +118,25 @@ export function LiveStatusBadge({ variant = 'compact', className = '' }: LiveSta
       <div className="px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         <div>
           <span className="block text-[#52525B] dark:text-[#A1A1AA]">Uptime</span>
-          <span className="font-mono font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+          <span className="font-mono font-semibold text-[#141413] dark:text-[#FAFAFA]">
             {formatUptime(uptimeSeconds)}
           </span>
         </div>
         <div>
           <span className="block text-[#52525B] dark:text-[#A1A1AA]">Latency</span>
-          <span className="font-mono font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+          <span className="font-mono font-semibold text-[#141413] dark:text-[#FAFAFA]">
             {latencyMs !== null ? `${latencyMs} ms` : '—'}
           </span>
         </div>
         <div>
           <span className="block text-[#52525B] dark:text-[#A1A1AA]">Storage</span>
-          <span className="font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+          <span className="font-semibold text-[#141413] dark:text-[#FAFAFA]">
             {dbReachable ? 'Persistent OK' : 'Recovering'}
           </span>
         </div>
         <div>
           <span className="block text-[#52525B] dark:text-[#A1A1AA]">Reconnects</span>
-          <span className="font-mono font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+          <span className="font-mono font-semibold text-[#141413] dark:text-[#FAFAFA]">
             {reconnectAttempts}
           </span>
         </div>
@@ -145,19 +145,19 @@ export function LiveStatusBadge({ variant = 'compact', className = '' }: LiveSta
       <div className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#52525B] dark:text-[#A1A1AA]">
         <span>
           VEX Intelligence:{' '}
-          <strong className={geminiAvailable ? 'text-emerald-700 dark:text-[#4ADE80]' : 'text-red-700 dark:text-red-400'}>
+          <strong className={geminiAvailable ? 'text-emerald-700 dark:text-[#D97757]' : 'text-red-700 dark:text-red-400'}>
             {geminiAvailable ? 'Ready' : 'Offline'}
           </strong>
         </span>
         <span>
           VEX Flash:{' '}
-          <strong className={heliumAvailable ? 'text-emerald-700 dark:text-[#4ADE80]' : 'text-red-700 dark:text-red-400'}>
+          <strong className={heliumAvailable ? 'text-emerald-700 dark:text-[#D97757]' : 'text-red-700 dark:text-red-400'}>
             {heliumAvailable ? 'Ready' : 'Offline'}
           </strong>
         </span>
         <span>
           VEX Turbo:{' '}
-          <strong className={openaiAvailable ? 'text-emerald-700 dark:text-[#4ADE80]' : 'text-zinc-600 dark:text-zinc-400'}>
+          <strong className={openaiAvailable ? 'text-emerald-700 dark:text-[#D97757]' : 'text-zinc-600 dark:text-zinc-400'}>
             {openaiAvailable ? 'Ready' : 'Standby'}
           </strong>
         </span>

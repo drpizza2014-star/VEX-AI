@@ -1519,7 +1519,7 @@ export function AdminDashboard() {
             {savedAt && (
               <span
                 role="status"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#166A35] dark:text-[#72C792] px-2.5 py-1.5 rounded-lg bg-[#166A35]/10"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#D97757] dark:text-[#D97757] px-2.5 py-1.5 rounded-lg bg-[#D97757]/10"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Saved</span>
@@ -1560,7 +1560,11 @@ export function AdminDashboard() {
         )}
 
         {dashboard.staffRole === 'admin' && (
-          <OpenAiKeyManagerCard firebaseUser={firebaseUser} getFreshToken={getFreshToken} />
+          <OpenAiKeyManagerCard
+            firebaseUser={firebaseUser}
+            getFreshToken={getFreshToken}
+            showIntelligenceModelControl
+          />
         )}
 
         {/* 1. Daily Sales Snapshot Card */}
@@ -1709,7 +1713,7 @@ export function AdminDashboard() {
                 {dashboard.tokenStatus.locked ? (
                   <Lock className="w-4 h-4 text-[#962B27]" aria-hidden="true" />
                 ) : (
-                  <Unlock className="w-4 h-4 text-[#166A35] dark:text-[#72C792]" aria-hidden="true" />
+                  <Unlock className="w-4 h-4 text-[#D97757] dark:text-[#D97757]" aria-hidden="true" />
                 )}
                 <h2 id="token-lock-heading" className="font-display text-base font-semibold">
                   Daily Token Budget &amp; Auto-Lock
@@ -1721,7 +1725,7 @@ export function AdminDashboard() {
                     ? 'bg-[#962B27]/15 text-[#962B27] dark:text-[#F2B8B5]'
                     : dashboard.tokenStatus.warningReached
                     ? 'bg-[#D9822B]/15 text-[#9C570F] dark:text-[#F5C58B]'
-                    : 'bg-[#166A35]/10 text-[#166A35] dark:text-[#72C792]'
+                    : 'bg-[#D97757]/10 text-[#D97757] dark:text-[#D97757]'
                 }`}
               >
                 {dashboard.tokenStatus.locked
@@ -1831,14 +1835,14 @@ export function AdminDashboard() {
                 role="status"
                 className={`rounded-xl border px-3.5 py-2.5 text-xs space-y-1.5 ${
                   resetResult.ok && resetResult.changedCount > 0
-                    ? 'border-[#166A35]/35 bg-[#166A35]/10'
+                    ? 'border-[#D97757]/35 bg-[#D97757]/10'
                     : 'border-[#D9822B]/45 bg-[#D9822B]/10'
                 }`}
               >
                 <p
                   className={`font-semibold ${
                     resetResult.ok && resetResult.changedCount > 0
-                      ? 'text-[#166A35] dark:text-[#72C792]'
+                      ? 'text-[#D97757] dark:text-[#D97757]'
                       : 'text-[#7D4508] dark:text-[#F5C58B]'
                   }`}
                 >
@@ -1933,7 +1937,7 @@ export function AdminDashboard() {
               {dashboard.exportStatus.lastDriveSyncAtManila && (
                 <p>
                   Last Google Drive upload:{' '}
-                  <span className="font-medium text-[#166A35] dark:text-[#72C792]">
+                  <span className="font-medium text-[#D97757] dark:text-[#D97757]">
                     {dashboard.exportStatus.lastDriveSyncAtManila}
                   </span>
                 </p>
@@ -1944,7 +1948,7 @@ export function AdminDashboard() {
             {driveSyncNotice && (
               <div
                 role="status"
-                className="rounded-xl border border-[#166A35]/30 bg-[#166A35]/10 px-3 py-2 text-xs text-[#166A35] dark:text-[#72C792]"
+                className="rounded-xl border border-[#D97757]/30 bg-[#D97757]/10 px-3 py-2 text-xs text-[#D97757] dark:text-[#D97757]"
               >
                 {driveSyncNotice}
               </div>
@@ -2099,14 +2103,14 @@ export function AdminDashboard() {
                 role="status"
                 className={`rounded-xl border px-4 py-3 text-xs space-y-1.5 ${
                   resetResult.ok && resetResult.changedCount > 0
-                    ? 'border-[#166A35]/35 bg-[#166A35]/10'
+                    ? 'border-[#D97757]/35 bg-[#D97757]/10'
                     : 'border-[#D9822B]/45 bg-[#D9822B]/10'
                 }`}
               >
                 <p
                   className={`font-semibold ${
                     resetResult.ok && resetResult.changedCount > 0
-                      ? 'text-[#166A35] dark:text-[#72C792]'
+                      ? 'text-[#D97757] dark:text-[#D97757]'
                       : 'text-[#7D4508] dark:text-[#F5C58B]'
                   }`}
                 >
@@ -2187,7 +2191,7 @@ export function AdminDashboard() {
                   <span
                     className={`px-2 py-0.5 rounded-lg text-[11px] font-medium ${
                       dashboard.tokenManagement.hourlyGrantsSummary.enabled
-                        ? 'bg-[#166A35]/15 text-[#166A35] dark:text-[#72C792]'
+                        ? 'bg-[#D97757]/15 text-[#D97757] dark:text-[#D97757]'
                         : 'bg-[#E4E4E7]/70 dark:bg-[#27272A] text-[#52525B] dark:text-[#A1A1AA]'
                     }`}
                   >
@@ -2497,7 +2501,7 @@ export function AdminDashboard() {
                 </p>
               )}
               {tokenSettingsNotice && (
-                <p role="status" className="text-xs text-[#166A35] dark:text-[#72C792]">
+                <p role="status" className="text-xs text-[#D97757] dark:text-[#D97757]">
                   {tokenSettingsNotice}
                 </p>
               )}
@@ -2749,7 +2753,7 @@ export function AdminDashboard() {
                               type="button"
                               disabled={reviewActionGrantKey === grant.grantKey}
                               onClick={() => void handleBonusReviewDecision(grant.grantKey, 'approve')}
-                              className="min-h-[32px] px-3 rounded-lg bg-[#166A35] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                              className="min-h-[32px] px-3 rounded-lg bg-[#D97757] hover:bg-[#C86A4B] text-[#141413] text-xs font-semibold cursor-pointer disabled:opacity-50"
                             >
                               Approve bonus
                             </button>
@@ -2775,7 +2779,7 @@ export function AdminDashboard() {
                 </p>
               )}
               {overrideNotice && (
-                <p role="status" className="text-xs text-[#166A35] dark:text-[#72C792]">
+                <p role="status" className="text-xs text-[#D97757] dark:text-[#D97757]">
                   {overrideNotice}
                 </p>
               )}
@@ -3060,7 +3064,7 @@ export function AdminDashboard() {
                       >
                         {copiedOrderId === order.id ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-[#166A35] dark:text-[#72C792]" aria-hidden="true" />
+                            <Check className="w-3.5 h-3.5 text-[#D97757] dark:text-[#D97757]" aria-hidden="true" />
                             <span>Copied!</span>
                           </>
                         ) : (
@@ -3207,7 +3211,7 @@ export function AdminDashboard() {
 
           <div className="border-t border-[#E4E4E7] dark:border-[#27272A] pt-3 flex flex-wrap items-center justify-between gap-3">
             {dashboard.weeklyReport.reviewedAt ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#166A35] dark:text-[#72C792]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D97757] dark:text-[#D97757]">
                 <Check className="w-4 h-4" aria-hidden="true" />
                 <span>
                   Reviewed by {dashboard.weeklyReport.reviewedBy || 'staff'} on{' '}

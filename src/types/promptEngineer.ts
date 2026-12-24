@@ -8,4 +8,5 @@ export interface PromptEngineerResult {
   technicalSpecs: string[];
   restrictions: string[];
   qualityStandards: string[];
+  suggestedStudioTarget?: 'html-studio' | 'video3d' | 'chat';
 }

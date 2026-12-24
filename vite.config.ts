@@ -37,7 +37,7 @@ export default defineConfig(({mode}) => {
           id: '/',
           name: 'VEX AI',
           short_name: 'VEX AI',
-          description: 'Gemini. Helium. Speed. Minimal, futuristic mobile AI assistant.',
+          description: 'Minimal, futuristic mobile AI assistant.',
           theme_color: '#09090B',
           background_color: '#09090B',
           display: 'standalone',

@@ -7,47 +7,53 @@
     --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-    /* Minimal Crisp Light Mode */
-    --canvas-bg: #ffffff;
-    --surface-bg: #f4f4f5;
-    --surface-card: #fafafa;
-    --text-primary: #09090b;
-    --text-secondary: #52525b;
-    --border-hairline: #e4e4e7;
+    /* Minimal Warm Light Mode */
+    --canvas-bg: #faf9f5;
+    --surface-bg: #f0eee6;
+    --surface-card: #ffffff;
+    --surface-input: #f5f4ee;
+    --surface-hover: #e8e5db;
+    --text-primary: #141413;
+    --text-secondary: #5c5b55;
+    --text-muted: #777670;
+    --border-hairline: #dfddd3;
 
-    --accent-bg: #16a34a;
-    --accent-bg-hover: #15803d;
-    --accent-hover: #15803d;
+    --accent-bg: #d97757;
+    --accent-bg-hover: #c86a4b;
+    --accent-hover: #c86a4b;
     --accent-fg: #ffffff;
-    --accent-text: #15803d;
-    --accent-tint: rgba(22, 163, 74, 0.1);
-    --accent-swatch: #16a34a;
-    --vex-green: #22c55e;
-    --vex-green-bright: #4ade80;
-    --vex-green-tint: rgba(34, 197, 94, 0.12);
-    --vex-green-border: rgba(34, 197, 94, 0.45);
+    --accent-text: #c25f3f;
+    --accent-tint: rgba(217, 119, 87, 0.12);
+    --accent-swatch: #d97757;
+    --vex-accent: #d97757;
+    --vex-accent-soft: #e28d70;
+    --vex-accent-tint: rgba(217, 119, 87, 0.12);
+    --vex-accent-border: rgba(217, 119, 87, 0.42);
   }
 
   .dark {
-    /* VEX AI Near-Black & Dark Charcoal with Electric Green Accent */
-    --canvas-bg: #09090b;
-    --surface-bg: #111113;
-    --surface-card: #161619;
-    --text-primary: #fafafa;
-    --text-secondary: #a1a1aa;
-    --border-hairline: #27272a;
+    /* VEX AI Minimalist Neutral Dark Palette */
+    --canvas-bg: #141413;
+    --surface-bg: #1b1b19;
+    --surface-card: #20201e;
+    --surface-input: #262624;
+    --surface-hover: #2b2b28;
+    --text-primary: #f5f4f0;
+    --text-secondary: #a5a49f;
+    --text-muted: #777670;
+    --border-hairline: #343431;
 
-    --accent-bg: #22c55e;
-    --accent-bg-hover: #16a34a;
-    --accent-hover: #16a34a;
-    --accent-fg: #041d0e;
-    --accent-text: #4ade80;
-    --accent-tint: rgba(34, 197, 94, 0.14);
-    --accent-swatch: #22c55e;
-    --vex-green: #22c55e;
-    --vex-green-bright: #4ade80;
-    --vex-green-tint: rgba(34, 197, 94, 0.14);
-    --vex-green-border: rgba(34, 197, 94, 0.48);
+    --accent-bg: #d97757;
+    --accent-bg-hover: #c86a4b;
+    --accent-hover: #c86a4b;
+    --accent-fg: #141413;
+    --accent-text: #d97757;
+    --accent-tint: rgba(217, 119, 87, 0.14);
+    --accent-swatch: #d97757;
+    --vex-accent: #d97757;
+    --vex-accent-soft: #e28d70;
+    --vex-accent-tint: rgba(217, 119, 87, 0.14);
+    --vex-accent-border: rgba(217, 119, 87, 0.45);
   }
 
   html,
@@ -185,81 +191,81 @@
   top: env(safe-area-inset-top, 0px);
 }
 
-/* Accent themes — Electric Green on Near-Black Obsidian is default VEX AI identity */
+/* Accent themes — Terracotta on neutral warm dark is default VEX AI identity */
 html[data-accent="graphite"] {
-  --accent-bg: #16a34a;
-  --accent-bg-hover: #15803d;
-  --accent-hover: #15803d;
+  --accent-bg: #d97757;
+  --accent-bg-hover: #c86a4b;
+  --accent-hover: #c86a4b;
   --accent-fg: #ffffff;
-  --accent-text: #15803d;
-  --accent-tint: rgba(22, 163, 74, 0.1);
-  --accent-swatch: #16a34a;
+  --accent-text: #c25f3f;
+  --accent-tint: rgba(217, 119, 87, 0.12);
+  --accent-swatch: #d97757;
 }
 html.dark[data-accent="graphite"] {
-  --accent-bg: #22c55e;
-  --accent-bg-hover: #16a34a;
-  --accent-hover: #16a34a;
-  --accent-fg: #041d0e;
-  --accent-text: #4ade80;
-  --accent-swatch: #22c55e;
-  --accent-tint: rgba(34, 197, 94, 0.14);
+  --accent-bg: #d97757;
+  --accent-bg-hover: #c86a4b;
+  --accent-hover: #c86a4b;
+  --accent-fg: #141413;
+  --accent-text: #d97757;
+  --accent-swatch: #d97757;
+  --accent-tint: rgba(217, 119, 87, 0.14);
 }
 
 html[data-accent="terracotta"] {
-  --accent-bg: #18181b;
-  --accent-bg-hover: #27272a;
-  --accent-hover: #27272a;
-  --accent-fg: #fafafa;
-  --accent-text: #18181b;
-  --accent-tint: rgba(24, 24, 27, 0.09);
-  --accent-swatch: #3f3f46;
+  --accent-bg: #d97757;
+  --accent-bg-hover: #c86a4b;
+  --accent-hover: #c86a4b;
+  --accent-fg: #ffffff;
+  --accent-text: #c25f3f;
+  --accent-tint: rgba(217, 119, 87, 0.12);
+  --accent-swatch: #d97757;
 }
 html.dark[data-accent="terracotta"] {
-  --accent-bg: #e4e4e7;
-  --accent-bg-hover: #ffffff;
-  --accent-hover: #ffffff;
-  --accent-fg: #09090b;
-  --accent-text: #e4e4e7;
-  --accent-tint: rgba(228, 228, 231, 0.12);
-  --accent-swatch: #a1a1aa;
+  --accent-bg: #d97757;
+  --accent-bg-hover: #c86a4b;
+  --accent-hover: #c86a4b;
+  --accent-fg: #141413;
+  --accent-text: #d97757;
+  --accent-tint: rgba(217, 119, 87, 0.14);
+  --accent-swatch: #d97757;
 }
 
 html[data-accent="cobalt"] {
-  --accent-bg: #1e40af;
-  --accent-bg-hover: #1e3a8a;
-  --accent-hover: #1e3a8a;
-  --accent-fg: #ffffff;
-  --accent-text: #1e40af;
-  --accent-tint: rgba(30, 64, 175, 0.1);
-  --accent-swatch: #1e40af;
+  --accent-bg: #343431;
+  --accent-bg-hover: #262624;
+  --accent-hover: #262624;
+  --accent-fg: #f5f4f0;
+  --accent-text: #262624;
+  --accent-tint: rgba(52, 52, 49, 0.1);
+  --accent-swatch: #5c5b55;
 }
 html.dark[data-accent="cobalt"] {
-  --accent-bg: #e4e4e7;
+  --accent-bg: #f5f4f0;
   --accent-bg-hover: #ffffff;
   --accent-hover: #ffffff;
-  --accent-fg: #09090b;
-  --accent-text: #d4d4d8;
-  --accent-tint: rgba(212, 212, 216, 0.14);
-  --accent-swatch: #71717a;
+  --accent-fg: #141413;
+  --accent-text: #f5f4f0;
+  --accent-tint: rgba(245, 244, 240, 0.12);
+  --accent-swatch: #a5a49f;
 }
 
 html[data-accent="pine"] {
-  --accent-bg: #166534;
-  --accent-bg-hover: #14532d;
-  --accent-hover: #14532d;
-  --accent-fg: #ffffff;
-  --accent-text: #166534;
-  --accent-tint: rgba(22, 101, 52, 0.1);
-  --accent-swatch: #166534;
+  --accent-bg: #262624;
+  --accent-bg-hover: #1b1b19;
+  --accent-hover: #1b1b19;
+  --accent-fg: #f5f4f0;
+  --accent-text: #262624;
+  --accent-tint: rgba(38, 38, 36, 0.1);
+  --accent-swatch: #777670;
 }
 html.dark[data-accent="pine"] {
-  --accent-bg: #d4d4d8;
-  --accent-bg-hover: #f4f4f5;
-  --accent-hover: #f4f4f5;
-  --accent-fg: #09090b;
-  --accent-text: #e4e4e7;
-  --accent-tint: rgba(212, 212, 216, 0.14);
-  --accent-swatch: #52525b;
+  --accent-bg: #d9d8d2;
+  --accent-bg-hover: #f5f4f0;
+  --accent-hover: #f5f4f0;
+  --accent-fg: #141413;
+  --accent-text: #f5f4f0;
+  --accent-tint: rgba(217, 216, 210, 0.12);
+  --accent-swatch: #777670;
 }
 
 /* Dynamic Type Root Sizing */
@@ -276,55 +282,55 @@ html[data-text-size="axl"] {
   font-size: 1.3125rem;
 }
 
-/* Minimal translucent chrome (lightweight blur for mid/low-end Android perf) */
+/* Minimal translucent chrome */
 .liquid-glass {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(250, 249, 245, 0.92);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid #e4e4e7;
+  border: 1px solid #dfddd3;
 }
 
 .dark .liquid-glass {
-  background: rgba(17, 17, 19, 0.92);
+  background: rgba(27, 27, 25, 0.92);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid #27272a;
+  border: 1px solid #343431;
 }
 
 @layer components {
   .switcher-glass {
-    background: rgba(24, 24, 27, 0.88);
+    background: rgba(32, 32, 30, 0.92);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid #343431;
   }
 
   .switcher-glass-menu {
-    background: rgba(17, 17, 19, 0.96);
+    background: rgba(27, 27, 25, 0.98);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid #343431;
   }
 }
 
 /* Reduced transparency (solid, zero blur — fastest on low-end Android) */
 html[data-glass="reduced"] .liquid-glass {
-  background: #fafafa;
+  background: #f0eee6;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border: 1px solid #e4e4e7;
+  border: 1px solid #dfddd3;
 }
 
 html.dark[data-glass="reduced"] .liquid-glass {
-  background: #111113;
+  background: #1b1b19;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border: 1px solid #27272a;
+  border: 1px solid #343431;
 }
 
 html[data-glass="reduced"] .switcher-glass,
 html[data-glass="reduced"] .switcher-glass-menu {
-  background: #111113;
+  background: #1b1b19;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

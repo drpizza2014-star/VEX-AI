@@ -530,8 +530,8 @@ export function FriendsView({
   if (!currentUser) {
     return (
       <main className="app-container pt-4 pb-24">
-        <div className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] p-4 sm:p-6 space-y-3">
-          <h1 className="font-display text-2xl font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+        <div className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] p-4 sm:p-6 space-y-3">
+          <h1 className="font-display text-2xl font-semibold text-[#141413] dark:text-[#FAFAFA]">
             Friends &amp; Direct Messages
           </h1>
           <p className="text-base md:text-sm text-[#52525B] dark:text-[#A1A1AA]">
@@ -563,7 +563,7 @@ export function FriendsView({
     <main className="app-container pt-4 pb-24 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#09090B] dark:text-[#FAFAFA]">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#141413] dark:text-[#FAFAFA]">
             Friends &amp; Direct Messages
           </h1>
           <p className="mt-1 text-base md:text-sm text-[#52525B] dark:text-[#A1A1AA]">
@@ -571,12 +571,12 @@ export function FriendsView({
           </p>
         </div>
         <div className="text-sm font-mono text-[#52525B] dark:text-[#A1A1AA]">
-          Your handle: <strong className="text-[#09090B] dark:text-[#FAFAFA]">@{currentUser.username}</strong>
+          Your handle: <strong className="text-[#141413] dark:text-[#FAFAFA]">@{currentUser.username}</strong>
         </div>
       </div>
 
       {/* Username Form */}
-      <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] p-4 space-y-2">
+      <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] p-4 space-y-2">
         <form
           onSubmit={(e) => void handleSaveUsername(e)}
           className="flex flex-col sm:flex-row sm:items-end gap-3"
@@ -584,11 +584,11 @@ export function FriendsView({
           <div className="flex-1 min-w-0">
             <label
               htmlFor="friends-username-input"
-              className="block text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA] mb-1"
+              className="block text-sm font-semibold text-[#141413] dark:text-[#FAFAFA] mb-1"
             >
               Unique Username (3–20 lowercase letters, numbers, or underscores)
             </label>
-            <div className="flex items-center rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] px-4">
+            <div className="flex items-center rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] px-4">
               <span className="text-base md:text-sm font-mono text-[#52525B] dark:text-[#A1A1AA] mr-1">@</span>
               <input
                 id="friends-username-input"
@@ -597,14 +597,14 @@ export function FriendsView({
                 onChange={(e) => setUsernameInput(e.target.value.toLowerCase())}
                 maxLength={20}
                 placeholder="your_username"
-                className="w-full min-h-[48px] md:min-h-[44px] bg-transparent text-base md:text-sm font-mono text-[#09090B] dark:text-[#FAFAFA] focus:outline-none"
+                className="w-full min-h-[48px] md:min-h-[44px] bg-transparent text-base md:text-sm font-mono text-[#141413] dark:text-[#FAFAFA] focus:outline-none"
               />
             </div>
           </div>
           <button
             type="submit"
             disabled={usernameSaving}
-            className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl bg-[#09090B] dark:bg-[#FAFAFA] text-[#FFFFFF] dark:text-[#09090B] text-sm font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl bg-[#141413] dark:bg-[#FAFAFA] text-[#FFFFFF] dark:text-[#141413] text-sm font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {usernameSaving ? 'Saving…' : 'Update username'}
           </button>
@@ -615,7 +615,7 @@ export function FriendsView({
           </p>
         )}
         {usernameNotice && (
-          <p role="status" className="text-sm text-[#166A35] dark:text-[#72C792]">
+          <p role="status" className="text-sm text-[#C86A4B] dark:text-[#D97757]">
             {usernameNotice}
           </p>
         )}
@@ -632,7 +632,7 @@ export function FriendsView({
       {socialNotice && (
         <div
           role="status"
-          className="rounded-xl border border-[#166A35]/35 bg-[#166A35]/10 px-4 py-3 text-sm text-[#166A35] dark:text-[#72C792]"
+          className="rounded-xl border border-[#D97757]/35 bg-[#D97757]/10 px-4 py-3 text-sm text-[#C86A4B] dark:text-[#D97757]"
         >
           {socialNotice}
         </div>
@@ -642,9 +642,9 @@ export function FriendsView({
         {/* Left Column: Search, Requests, Friends & Blocked */}
         <div className="lg:col-span-5 space-y-5">
           {/* Search */}
-          <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] p-4 space-y-3">
+          <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] p-4 space-y-3">
             <div>
-              <h2 className="text-base md:text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+              <h2 className="text-base md:text-sm font-semibold text-[#141413] dark:text-[#FAFAFA]">
                 Find Friends
               </h2>
               <p className="text-sm text-[#52525B] dark:text-[#A1A1AA]">
@@ -661,7 +661,7 @@ export function FriendsView({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Enter @username"
-                className="flex-1 min-w-0 min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] text-base md:text-sm text-[#09090B] dark:text-[#FAFAFA]"
+                className="flex-1 min-w-0 min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] text-base md:text-sm text-[#141413] dark:text-[#FAFAFA]"
               />
               <button
                 type="submit"
@@ -683,10 +683,10 @@ export function FriendsView({
                   searchResults.map((user) => (
                     <div
                       key={user.id}
-                      className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] p-4 flex items-center justify-between gap-2"
+                      className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] p-4 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <div className="text-base md:text-sm font-medium text-[#09090B] dark:text-[#FAFAFA] truncate">
+                        <div className="text-base md:text-sm font-medium text-[#141413] dark:text-[#FAFAFA] truncate">
                           {user.name}
                         </div>
                         <div className="text-sm font-mono text-[#52525B] dark:text-[#A1A1AA] truncate">
@@ -698,7 +698,7 @@ export function FriendsView({
                           <button
                             type="button"
                             onClick={() => setSelectedFriendId(user.id)}
-                            className="min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl md:rounded-lg bg-[#09090B] dark:bg-[#FAFAFA] text-[#FFFFFF] dark:text-[#09090B] text-sm font-medium cursor-pointer"
+                            className="min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl md:rounded-lg bg-[#141413] dark:bg-[#FAFAFA] text-[#FFFFFF] dark:text-[#141413] text-sm font-medium cursor-pointer"
                           >
                             Message
                           </button>
@@ -737,17 +737,17 @@ export function FriendsView({
 
           {/* Pending Requests */}
           {(incomingRequests.length > 0 || outgoingRequests.length > 0) && (
-            <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] p-4 space-y-3">
-              <h2 className="text-base md:text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+            <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] p-4 space-y-3">
+              <h2 className="text-base md:text-sm font-semibold text-[#141413] dark:text-[#FAFAFA]">
                 Friend Requests
               </h2>
               {incomingRequests.map((reqItem) => (
                 <div
                   key={reqItem.id}
-                  className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] p-4 flex flex-wrap items-center justify-between gap-2"
+                  className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] p-4 flex flex-wrap items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <div className="text-base md:text-sm font-medium text-[#09090B] dark:text-[#FAFAFA] truncate">
+                    <div className="text-base md:text-sm font-medium text-[#141413] dark:text-[#FAFAFA] truncate">
                       {reqItem.otherUser.name}
                     </div>
                     <div className="text-sm font-mono text-[#52525B] dark:text-[#A1A1AA]">
@@ -759,7 +759,7 @@ export function FriendsView({
                       type="button"
                       disabled={actionBusyId === reqItem.id}
                       onClick={() => void handleRespondRequest(reqItem.id, 'accept')}
-                      className="min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl md:rounded-lg bg-[#166A35] text-white text-sm font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl md:rounded-lg bg-[#D97757] hover:bg-[#C86A4B] text-[#141413] text-sm font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-4 h-4" aria-hidden="true" />
                       <span>Accept</span>
@@ -788,10 +788,10 @@ export function FriendsView({
               {outgoingRequests.map((reqItem) => (
                 <div
                   key={reqItem.id}
-                  className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] p-4 flex items-center justify-between gap-2"
+                  className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] p-4 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <div className="text-base md:text-sm font-medium text-[#09090B] dark:text-[#FAFAFA] truncate">
+                    <div className="text-base md:text-sm font-medium text-[#141413] dark:text-[#FAFAFA] truncate">
                       {reqItem.otherUser.name}
                     </div>
                     <div className="text-sm font-mono text-[#52525B] dark:text-[#A1A1AA]">
@@ -813,9 +813,9 @@ export function FriendsView({
           )}
 
           {/* Accepted Friends */}
-          <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] p-4 space-y-3">
+          <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base md:text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+              <h2 className="text-base md:text-sm font-semibold text-[#141413] dark:text-[#FAFAFA]">
                 Friends ({friends.length})
               </h2>
               {loadingFriends && friends.length === 0 && (
@@ -842,7 +842,7 @@ export function FriendsView({
                       className={`rounded-xl border p-4 flex items-center justify-between gap-2 ${
                         isSelected
                           ? 'border-[var(--accent-text)] bg-[var(--accent-tint)]'
-                          : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B]'
+                          : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413]'
                       }`}
                     >
                       <button
@@ -851,7 +851,7 @@ export function FriendsView({
                         className="min-w-0 min-h-[48px] md:min-h-0 flex-1 text-left cursor-pointer"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-base md:text-sm font-medium text-[#09090B] dark:text-[#FAFAFA] truncate">
+                          <span className="text-base md:text-sm font-medium text-[#141413] dark:text-[#FAFAFA] truncate">
                             {item.otherUser.name}
                           </span>
                           {item.unreadCount > 0 && (
@@ -875,7 +875,7 @@ export function FriendsView({
                           type="button"
                           onClick={() => setSelectedFriendId(item.otherUser.id)}
                           aria-label={`Message @${item.otherUser.username}`}
-                          className="min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl md:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] text-sm font-medium inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl md:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] text-sm font-medium inline-flex items-center gap-1 cursor-pointer"
                         >
                           <MessageSquare className="w-4 h-4" aria-hidden="true" />
                           <span>Chat</span>
@@ -886,7 +886,7 @@ export function FriendsView({
                           onClick={() => void handleRemoveFriend(item.otherUser.id)}
                           aria-label={`Remove @${item.otherUser.username}`}
                           title="Remove friend"
-                          className="min-h-[48px] min-w-[48px] md:min-h-[36px] md:min-w-[36px] rounded-xl md:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] cursor-pointer"
+                          className="min-h-[48px] min-w-[48px] md:min-h-[36px] md:min-w-[36px] rounded-xl md:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] cursor-pointer"
                         >
                           <UserMinus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -910,17 +910,17 @@ export function FriendsView({
 
           {/* Blocked Users */}
           {blockedUsers.length > 0 && (
-            <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] p-4 space-y-2.5">
-              <h2 className="text-base md:text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+            <section className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] p-4 space-y-2.5">
+              <h2 className="text-base md:text-sm font-semibold text-[#141413] dark:text-[#FAFAFA]">
                 Blocked Users ({blockedUsers.length})
               </h2>
               {blockedUsers.map((blk) => (
                 <div
                   key={blk.id}
-                  className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] px-4 py-2.5 flex items-center justify-between gap-2 text-sm"
+                  className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] px-4 py-2.5 flex items-center justify-between gap-2 text-sm"
                 >
                   <div className="min-w-0">
-                    <span className="font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                    <span className="font-medium text-[#141413] dark:text-[#FAFAFA]">
                       {blk.otherUser.name}
                     </span>{' '}
                     <span className="font-mono text-[#52525B] dark:text-[#A1A1AA]">
@@ -945,12 +945,12 @@ export function FriendsView({
         {/* Right Column: 1:1 Direct Message Channel */}
         <section
           aria-label="Direct message channel"
-          className="lg:col-span-7 rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] flex flex-col min-h-[460px] max-h-[680px]"
+          className="lg:col-span-7 rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] flex flex-col min-h-[460px] max-h-[680px]"
         >
           {!selectedFriendId ? (
             <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-8 text-center space-y-2">
               <UserCheck className="w-7 h-7 text-[var(--accent-text)]" aria-hidden="true" />
-              <h2 className="font-display text-lg font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+              <h2 className="font-display text-lg font-semibold text-[#141413] dark:text-[#FAFAFA]">
                 Select a friend to message
               </h2>
               <p className="text-sm text-[#52525B] dark:text-[#A1A1AA] md:max-w-[44ch]">
@@ -970,7 +970,7 @@ export function FriendsView({
                     <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <div className="min-w-0">
-                    <div className="text-base md:text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA] truncate">
+                    <div className="text-base md:text-sm font-semibold text-[#141413] dark:text-[#FAFAFA] truncate">
                       {dmFriend?.name || 'Direct Message'}
                     </div>
                     <div className="text-sm font-mono text-[#52525B] dark:text-[#A1A1AA] truncate">
@@ -987,7 +987,7 @@ export function FriendsView({
                       type="button"
                       disabled={dmLoadingOlder}
                       onClick={() => void loadDmPage(selectedFriendId, dmMessages[0].id)}
-                      className="min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <History className="w-4 h-4" aria-hidden="true" />
                       <span>{dmLoadingOlder ? 'Loading…' : 'Load older messages'}</span>
@@ -1017,7 +1017,7 @@ export function FriendsView({
                           className={`w-fit max-w-full md:max-w-[82%] rounded-2xl p-4 md:px-4 md:py-2.5 text-base md:text-sm leading-[1.45] whitespace-pre-wrap break-words ${
                             isMine
                               ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                              : 'bg-[#F4F4F5] dark:bg-[#18181B] text-[#09090B] dark:text-[#FAFAFA]'
+                              : 'bg-[#F4F4F5] dark:bg-[#18181B] text-[#141413] dark:text-[#FAFAFA]'
                           }`}
                         >
                           {msg.content}
@@ -1050,7 +1050,7 @@ export function FriendsView({
                   value={dmDraft}
                   onChange={(e) => setDmDraft(e.target.value)}
                   placeholder="Write a direct message…"
-                  className="flex-1 min-w-0 min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] text-base md:text-sm text-[#09090B] dark:text-[#FAFAFA]"
+                  className="flex-1 min-w-0 min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] text-base md:text-sm text-[#141413] dark:text-[#FAFAFA]"
                 />
                 <button
                   type="submit"

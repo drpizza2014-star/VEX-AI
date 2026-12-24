@@ -135,8 +135,8 @@ export const ACCENT_OPTIONS: Array<{
   {
     id: 'graphite',
     label: 'VEX Electric',
-    swatchLight: '#16A34A',
-    swatchDark: '#22C55E',
+    swatchLight: '#C86A4B',
+    swatchDark: '#D97757',
     contrastNote: 'Signature electric green & near-black obsidian VEX AI identity',
   },
   {

@@ -205,6 +205,7 @@ export function createSubscriptionService(deps: SubscriptionServiceDeps) {
           features: [
             'Default model: VEX Flash',
             'Basic AI access',
+            '100,000 daily 3D Video Maker quota (resets 00:00 UTC+8)',
             'VEX Drive workspace files & previews',
           ],
           lockedFeatures: [
@@ -216,14 +217,15 @@ export function createSubscriptionService(deps: SubscriptionServiceDeps) {
           id: 'pro' as const,
           name: 'VEX Pro',
           badge: 'PRO',
-          tagline: 'All premium AI models, higher usage limits, and priority access.',
-          monthlyPriceLabel: '₱100',
-          yearlyPriceLabel: '₱1,000',
-          yearlySavingsLabel: 'Save ₱200',
+          tagline: 'All premium AI models, higher 3D video generation quota, and priority access.',
+          monthlyPriceLabel: '₱200',
+          yearlyPriceLabel: '₱2,000',
+          yearlySavingsLabel: 'Save ₱400',
           features: [
             'Access to VEX Flash',
             'Access to VEX Intelligence (PRO)',
             'Access to VEX Turbo (PRO)',
+            'Expanded 3D Video Maker generation quota',
             'Higher usage limits',
             'Priority access',
           ],

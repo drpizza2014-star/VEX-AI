@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     buildCommand: npm install --include=dev --legacy-peer-deps && npm run build
-    startCommand: npx tsx server.ts
+    startCommand: node --max-old-space-size=448 server.ts
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
@@ -13,7 +13,15 @@ services:
         value: production
       - key: TZ
         value: Asia/Manila
+      - key: AUTH_SESSION_SECRET
+        generateValue: true
       - key: ENABLE_GOOGLE_SEARCH_GROUNDING
         value: "false"
       - key: GEMINI_API_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: DATA_DIR
         sync: false

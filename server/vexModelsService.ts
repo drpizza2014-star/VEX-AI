@@ -3,14 +3,19 @@ import type { Express, Request, RequestHandler, Response } from 'express';
 import {
   bpsToPct,
   classifyVexTaskComplexity,
+  DEFAULT_VEX_EFFORT,
   DEFAULT_VEX_MODEL_CONFIGS,
   estimateVexQuotaCost,
   hasProModelAccess,
+  isValidVexEffort,
   isValidVexModelId,
+  normalizeVexEffort,
   normalizeVexModelId,
   pctToBps,
+  VEX_EFFORT_CONFIGS,
   VEX_MODEL_IDS,
   VEX_MODELS_SCHEMA_VERSION,
+  type VexEffortLevel,
   type VexModelBalance,
   type VexModelConfig,
   type VexModelId,
@@ -25,6 +30,7 @@ import {
 
 interface AccountQuotaRecord {
   balancesBps: Record<VexModelId, number>;
+  effort?: VexEffortLevel;
   history: VexQuotaLedgerEntry[];
   /** requestId -> ledger entry (idempotency guard against duplicate deductions) */
   chargedByRequestId: Record<string, VexQuotaLedgerEntry>;
@@ -67,6 +73,15 @@ export interface VexModelsServiceDeps {
 const MAX_HISTORY_PER_ACCOUNT = 100;
 const MAX_IDEMPOTENCY_KEYS = 200;
 const SAFE_MODEL_ID_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{1,80}$/;
+export const OPENAI_INTELLIGENCE_MODEL_PRESETS = [
+  { id: 'gpt-4o', label: 'GPT-4o (Recommended)' },
+  { id: 'gpt-4o-mini', label: 'GPT-4o mini (Fast & efficient)' },
+  { id: 'gpt-4.1', label: 'GPT-4.1 (Coding & precision)' },
+  { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini (Balanced)' },
+  { id: 'gpt-4.1-nano', label: 'GPT-4.1 nano (Ultra fast)' },
+  { id: 'o3-mini', label: 'o3-mini (Reasoning)' },
+  { id: 'o4-mini', label: 'o4-mini (Reasoning)' },
+] as const;
 
 function sanitizeClientAccountKey(req: Request, user: { id: string } | null): string {
   if (user?.id) {
@@ -130,18 +145,54 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
           ...incoming,
           id,
         };
+      } else if (incoming && typeof incoming === 'object' && storedVersion === 2) {
+        // Migrate v2 -> v3: switch vex-intelligence to OpenAI provider while keeping
+        // existing model tuning, vex-flash, vex-turbo, and all account quotas intact.
+        const shouldMigrateIntelligenceToOpenAi = id === 'vex-intelligence';
+        const incomingModelId =
+          typeof incoming.providerModelId === 'string' &&
+          SAFE_MODEL_ID_REGEX.test(incoming.providerModelId.trim())
+            ? incoming.providerModelId.trim()
+            : DEFAULT_VEX_MODEL_CONFIGS[id].providerModelId;
+        const nextProvider: VexModelProvider = shouldMigrateIntelligenceToOpenAi
+          ? 'openai'
+          : incoming.provider === 'openai' || incoming.provider === 'gemini'
+          ? incoming.provider
+          : DEFAULT_VEX_MODEL_CONFIGS[id].provider;
+        const nextProviderModelId =
+          shouldMigrateIntelligenceToOpenAi && incomingModelId.toLowerCase().startsWith('gemini')
+            ? DEFAULT_VEX_MODEL_CONFIGS['vex-intelligence'].providerModelId
+            : incomingModelId;
+        configs[id] = {
+          ...DEFAULT_VEX_MODEL_CONFIGS[id],
+          ...incoming,
+          provider: nextProvider,
+          providerModelId: nextProviderModelId,
+          id,
+        };
       } else if (incoming && typeof incoming === 'object') {
-        // Migrate v1 -> v2 balancing update: keep custom enabled/providerModelId/systemInstruction,
-        // apply new balanced costs, requiredPlan ('pro' for Turbo), separateProQuota, and contextHistoryLimit.
+        // Migrate v1 -> v3 balancing + OpenAI intelligence update
+        const shouldMigrateIntelligenceToOpenAi = id === 'vex-intelligence';
+        const incomingModelId =
+          typeof incoming.providerModelId === 'string' &&
+          SAFE_MODEL_ID_REGEX.test(incoming.providerModelId.trim())
+            ? incoming.providerModelId.trim()
+            : DEFAULT_VEX_MODEL_CONFIGS[id].providerModelId;
+        const nextProvider: VexModelProvider = shouldMigrateIntelligenceToOpenAi
+          ? 'openai'
+          : incoming.provider === 'openai' || incoming.provider === 'gemini'
+          ? incoming.provider
+          : DEFAULT_VEX_MODEL_CONFIGS[id].provider;
+        const nextProviderModelId =
+          shouldMigrateIntelligenceToOpenAi && incomingModelId.toLowerCase().startsWith('gemini')
+            ? DEFAULT_VEX_MODEL_CONFIGS['vex-intelligence'].providerModelId
+            : incomingModelId;
         configs[id] = {
           ...DEFAULT_VEX_MODEL_CONFIGS[id],
           enabled: typeof incoming.enabled === 'boolean' ? incoming.enabled : DEFAULT_VEX_MODEL_CONFIGS[id].enabled,
           statusMessage: typeof incoming.statusMessage === 'string' ? incoming.statusMessage : '',
-          provider: incoming.provider === 'openai' || incoming.provider === 'gemini' ? incoming.provider : DEFAULT_VEX_MODEL_CONFIGS[id].provider,
-          providerModelId:
-            typeof incoming.providerModelId === 'string' && SAFE_MODEL_ID_REGEX.test(incoming.providerModelId.trim())
-              ? incoming.providerModelId.trim()
-              : DEFAULT_VEX_MODEL_CONFIGS[id].providerModelId,
+          provider: nextProvider,
+          providerModelId: nextProviderModelId,
           id,
         };
       }
@@ -181,6 +232,7 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
           'vex-intelligence': store.configs['vex-intelligence'].defaultQuotaBps,
           'vex-turbo': store.configs['vex-turbo'].defaultQuotaBps,
         },
+        effort: DEFAULT_VEX_EFFORT,
         history: [],
         chargedByRequestId: {},
         updatedAt: new Date().toISOString(),
@@ -193,6 +245,7 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
         }
         acc.balancesBps[id] = Math.max(0, Math.round(acc.balancesBps[id]));
       }
+      acc.effort = normalizeVexEffort(acc.effort);
       if (!Array.isArray(acc.history)) acc.history = [];
       if (!acc.chargedByRequestId || typeof acc.chargedByRequestId !== 'object') {
         acc.chargedByRequestId = {};
@@ -260,10 +313,27 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
         subscriptionStatus: actor?.subscriptionStatus,
         subscriptionRenewsAt: actor?.subscriptionRenewsAt,
       }),
+      selectedEffort: normalizeVexEffort(acc.effort),
       history: acc.history.slice(0, 30),
       isAdmin,
       updatedAt: store.updatedAt,
     };
+  };
+
+  const getAccountEffort = (accountKey: string): VexEffortLevel => {
+    const store = loadStore();
+    const acc = ensureAccount(store, accountKey);
+    return normalizeVexEffort(acc.effort);
+  };
+
+  const setAccountEffort = (accountKey: string, effort: VexEffortLevel): VexEffortLevel => {
+    const store = loadStore();
+    const acc = ensureAccount(store, accountKey);
+    const normalized = normalizeVexEffort(effort);
+    acc.effort = normalized;
+    acc.updatedAt = new Date().toISOString();
+    saveStore(store);
+    return normalized;
   };
 
   const getModelConfig = (modelId: VexModelId): VexModelConfig => {
@@ -281,10 +351,13 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
     actor?: VexAuthenticatedActor | null;
     modelId: VexModelId;
     complexity: VexTaskComplexity;
+    effort?: VexEffortLevel;
     requestId?: string;
   }): {
     allowed: boolean;
     config: VexModelConfig;
+    effort: VexEffortLevel;
+    effortMultiplier: number;
     costBps: number;
     costPct: number;
     extraComplexPct: number;
@@ -300,14 +373,17 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
     const store = loadStore();
     const config = store.configs[params.modelId];
     const acc = ensureAccount(store, params.accountKey);
+    const effort = normalizeVexEffort(params.effort ?? acc.effort);
     const balances = buildBalances(store, params.accountKey);
     const balance = balances[params.modelId];
-    const cost = estimateVexQuotaCost(config, params.complexity);
+    const cost = estimateVexQuotaCost(config, params.complexity, effort);
 
     if (!config.enabled) {
       return {
         allowed: false,
         config,
+        effort,
+        effortMultiplier: cost.effortMultiplier,
         costBps: cost.costBps,
         costPct: cost.costPct,
         extraComplexPct: cost.extraComplexPct,
@@ -331,6 +407,8 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
       return {
         allowed: false,
         config,
+        effort,
+        effortMultiplier: cost.effortMultiplier,
         costBps: cost.costBps,
         costPct: cost.costPct,
         extraComplexPct: cost.extraComplexPct,
@@ -344,6 +422,8 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
       return {
         allowed: true,
         config,
+        effort,
+        effortMultiplier: cost.effortMultiplier,
         costBps: 0,
         costPct: 0,
         extraComplexPct: 0,
@@ -357,6 +437,8 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
       return {
         allowed: false,
         config,
+        effort,
+        effortMultiplier: cost.effortMultiplier,
         costBps: cost.costBps,
         costPct: cost.costPct,
         extraComplexPct: cost.extraComplexPct,
@@ -367,21 +449,32 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
     }
 
     if (acc.balancesBps[params.modelId] < cost.costBps) {
+      const effortMeta = VEX_EFFORT_CONFIGS[effort];
+      const lowerSuggestion =
+        effort === 'high'
+          ? 'Lower your Effort to Medium (4x) or Low (2x), or switch models.'
+          : effort === 'medium'
+          ? 'Switch Effort to Low (2x) or choose another model.'
+          : 'Switch to another model or ask an admin to reset quota.';
       return {
         allowed: false,
         config,
+        effort,
+        effortMultiplier: cost.effortMultiplier,
         costBps: cost.costBps,
         costPct: cost.costPct,
         extraComplexPct: cost.extraComplexPct,
         balance,
         code: 'QUOTA_EXCEEDED',
-        error: `Insufficient ${config.name} quota (${balance.remainingPct}% left; this ${params.complexity} request needs ${cost.costPct}%). Switch to another model or ask an admin to reset quota.`,
+        error: `You don't have enough quota left for ${config.name} at ${effortMeta.label} effort (${effortMeta.multiplierLabel}) — ${balance.remainingPct}% left, needs ${cost.costPct}%. ${lowerSuggestion}`,
       };
     }
 
     return {
       allowed: true,
       config,
+      effort,
+      effortMultiplier: cost.effortMultiplier,
       costBps: cost.costBps,
       costPct: cost.costPct,
       extraComplexPct: cost.extraComplexPct,
@@ -401,6 +494,7 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
     requestId: string;
     modelId: VexModelId;
     complexity: VexTaskComplexity;
+    effort?: VexEffortLevel;
     latencyMs?: number;
     note?: string;
   }): { entry: VexQuotaLedgerEntry; balances: Record<VexModelId, VexModelBalance>; duplicate: boolean } => {
@@ -416,24 +510,28 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
       };
     }
 
-    const cost = estimateVexQuotaCost(config, params.complexity);
+    const effort = normalizeVexEffort(params.effort ?? acc.effort);
+    const cost = estimateVexQuotaCost(config, params.complexity, effort);
     const beforeBps = Math.max(0, acc.balancesBps[params.modelId]);
     const nextBps = Math.max(0, beforeBps - cost.costBps);
     const actualDeductedBps = beforeBps - nextBps;
     acc.balancesBps[params.modelId] = nextBps;
     acc.updatedAt = new Date().toISOString();
 
+    const effortLabel = VEX_EFFORT_CONFIGS[effort].label;
     const detailNote =
       params.note ||
       (cost.extraComplexPct > 0
-        ? `Base ${cost.baseCostPct}% + ${cost.extraComplexPct}% complex`
-        : undefined);
+        ? `${effortLabel} (${cost.effortMultiplier}x) · Base ${cost.baseCostPct}% + ${cost.extraComplexPct}% complex`
+        : `${effortLabel} (${cost.effortMultiplier}x)`);
 
     const entry: VexQuotaLedgerEntry = {
       id: `vql-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       requestId: params.requestId || `auto-${Date.now()}`,
       modelId: params.modelId,
       complexity: params.complexity,
+      effort,
+      effortMultiplier: cost.effortMultiplier,
       costBps: actualDeductedBps,
       costPct: bpsToPct(actualDeductedBps),
       balanceAfterBps: nextBps,
@@ -469,17 +567,21 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
     requestId: string;
     modelId: VexModelId;
     complexity: VexTaskComplexity;
+    effort?: VexEffortLevel;
     status: 'blocked' | 'failed_free';
     note: string;
   }): void => {
     const store = loadStore();
     const acc = ensureAccount(store, params.accountKey);
     const balBps = Math.max(0, acc.balancesBps[params.modelId]);
+    const effort = normalizeVexEffort(params.effort ?? acc.effort);
     acc.history.unshift({
       id: `vql-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       requestId: params.requestId || `unbilled-${Date.now()}`,
       modelId: params.modelId,
       complexity: params.complexity,
+      effort,
+      effortMultiplier: VEX_EFFORT_CONFIGS[effort].multiplier,
       costBps: 0,
       costPct: 0,
       balanceAfterBps: balBps,
@@ -501,9 +603,27 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
       res.json(getPublicState(accountKey, actor));
     });
 
+    app.put('/api/vex-models/effort', (req: Request, res: Response) => {
+      const body = (req.body || {}) as { effort?: unknown };
+      if (!isValidVexEffort(body.effort)) {
+        res.status(400).json({ error: 'Invalid effort level. Choose low, medium, or high.' });
+        return;
+      }
+      const actor = deps.getAuthenticatedUser(req);
+      const accountKey = sanitizeClientAccountKey(req, actor);
+      const saved = setAccountEffort(accountKey, body.effort);
+      res.json({
+        ok: true,
+        selectedEffort: saved,
+        multiplier: VEX_EFFORT_CONFIGS[saved].multiplier,
+        state: getPublicState(accountKey, actor),
+      });
+    });
+
     app.post('/api/vex-models/estimate', (req: Request, res: Response) => {
       const body = (req.body || {}) as {
         modelId?: unknown;
+        effort?: unknown;
         text?: unknown;
         hasPhotos?: unknown;
         isFileCreation?: unknown;
@@ -514,6 +634,8 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
       const config = store.configs[modelId];
       const actor = deps.getAuthenticatedUser(req);
       const accountKey = sanitizeClientAccountKey(req, actor);
+      const acc = ensureAccount(store, accountKey);
+      const effort = isValidVexEffort(body.effort) ? body.effort : normalizeVexEffort(acc.effort);
       const balances = buildBalances(store, accountKey);
       const classified = classifyVexTaskComplexity({
         text: typeof body.text === 'string' ? body.text : '',
@@ -521,7 +643,7 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
         isFileCreation: Boolean(body.isFileCreation),
         historyCount: Number(body.historyCount) || 0,
       });
-      const cost = estimateVexQuotaCost(config, classified.complexity);
+      const cost = estimateVexQuotaCost(config, classified.complexity, effort);
       res.json({
         modelId,
         ...classified,
@@ -545,6 +667,7 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
         models: VEX_MODEL_IDS.map((id) => ({ ...store.configs[id] })),
         latencyStats: buildLatencyStats(store),
         providerAvailability: getProviderAvailability(),
+        openAiModelPresets: OPENAI_INTELLIGENCE_MODEL_PRESETS,
         accountCount: Object.keys(store.accounts).length,
         updatedAt: store.updatedAt,
       });
@@ -598,6 +721,11 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
           ? Math.max(100, Math.min(100_000, Math.round(Number(item.defaultQuotaBps))))
           : current.defaultQuotaBps;
 
+        const resolvedProviderModelId =
+          provider === 'openai' && providerModelId.toLowerCase().startsWith('gemini')
+            ? DEFAULT_VEX_MODEL_CONFIGS['vex-intelligence'].providerModelId
+            : providerModelId;
+
         store.configs[item.id] = {
           ...current,
           enabled: typeof item.enabled === 'boolean' ? item.enabled : current.enabled,
@@ -613,7 +741,7 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
               ? item.description.trim().slice(0, 240)
               : current.description,
           provider,
-          providerModelId,
+          providerModelId: resolvedProviderModelId,
           thinkingLevel,
           maxOutputTokens,
           contextHistoryLimit,
@@ -632,6 +760,7 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
         ok: true,
         models: VEX_MODEL_IDS.map((id) => ({ ...store.configs[id] })),
         providerAvailability: getProviderAvailability(),
+        openAiModelPresets: OPENAI_INTELLIGENCE_MODEL_PRESETS,
         updatedAt: store.updatedAt,
       });
     });
@@ -666,6 +795,8 @@ export function createVexModelsService(deps: VexModelsServiceDeps) {
 
   return {
     getAccountKeyForRequest,
+    getAccountEffort,
+    setAccountEffort,
     getModelConfig,
     getPublicState,
     preflightCheck,

@@ -62,12 +62,44 @@ export interface ZipFixResponse {
   skippedFiles?: string[];
 }
 
+export type ErrorFixCategory =
+  | 'python'
+  | 'javascript'
+  | 'typescript'
+  | 'html-css'
+  | 'java'
+  | 'c-cpp'
+  | 'php'
+  | 'json'
+  | 'sql'
+  | 'nodejs'
+  | 'dependency'
+  | 'config'
+  | 'general';
+
+export interface StructuredErrorIssue {
+  id: string;
+  title: string;
+  category: ErrorFixCategory | string;
+  exactMessage: string;
+  likelyCause: string;
+  file?: string;
+  line?: number | null;
+  steps: string[];
+  suggestion: string;
+  correctedCode?: string;
+  severity?: 'error' | 'warning' | 'info';
+}
+
 export interface ErrorFixResponse {
   explanation: string;
   rootCause: string;
   needsTextError?: boolean;
+  issues?: StructuredErrorIssue[];
+  changesSummary?: string[];
+  debuggingSteps?: string[];
+  verificationNote?: string;
   file?: GeneratedFileSpec;
   validationError?: string;
 }
 
-export type VexTemplateId = 'portfolio' | 'landing-page' | 'resume' | 'discord-bot';

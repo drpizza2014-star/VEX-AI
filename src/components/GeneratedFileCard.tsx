@@ -104,7 +104,7 @@ export function GeneratedFileCard({
 
   return (
     <>
-      <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-3.5 sm:p-4 max-w-full sm:max-w-lg shadow-md">
+      <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-3.5 sm:p-4 max-w-full sm:max-w-lg shadow-md">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-700 flex items-center justify-center shrink-0">
             {building ? (

@@ -199,7 +199,7 @@ export function PromptEngineerView({
                   onClick={() => onSendToChat(result.enhancedPrompt)}
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                     suggestedTarget === 'chat'
-                      ? 'bg-white text-zinc-950 hover:bg-zinc-200 shadow-md ring-2 ring-[#22c55e]'
+                      ? 'bg-white text-zinc-950 hover:bg-zinc-200 shadow-md ring-2 ring-[#D97757]'
                       : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700'
                   }`}
                   title="Send to VEX AI Chat"
@@ -215,7 +215,7 @@ export function PromptEngineerView({
                   onClick={() => onSendToHtmlStudio(result.enhancedPrompt)}
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                     suggestedTarget === 'html-studio'
-                      ? 'bg-white text-zinc-950 hover:bg-zinc-200 shadow-md ring-2 ring-[#22c55e]'
+                      ? 'bg-white text-zinc-950 hover:bg-zinc-200 shadow-md ring-2 ring-[#D97757]'
                       : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700'
                   }`}
                   title="Send to VEX AI HTML Studio"
@@ -231,7 +231,7 @@ export function PromptEngineerView({
                   onClick={() => onSendToVideo3D(result.enhancedPrompt)}
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                     suggestedTarget === 'video3d'
-                      ? 'bg-white text-zinc-950 hover:bg-zinc-200 shadow-md ring-2 ring-[#22c55e]'
+                      ? 'bg-white text-zinc-950 hover:bg-zinc-200 shadow-md ring-2 ring-[#D97757]'
                       : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700'
                   }`}
                   title="Send to 3D Video Studio"
@@ -271,7 +271,7 @@ export function PromptEngineerView({
               <ul className="space-y-2 text-xs text-zinc-300">
                 {result.requirements.map((req, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <span className="text-[#22c55e] font-bold">•</span>
+                    <span className="text-[#D97757] font-bold">•</span>
                     <span>{req}</span>
                   </li>
                 ))}
@@ -285,7 +285,7 @@ export function PromptEngineerView({
               <ul className="space-y-2 text-xs text-zinc-300">
                 {result.designSpecs.map((spec, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <span className="text-[#22c55e] font-bold">•</span>
+                    <span className="text-[#D97757] font-bold">•</span>
                     <span>{spec}</span>
                   </li>
                 ))}
@@ -299,7 +299,7 @@ export function PromptEngineerView({
               <ul className="space-y-2 text-xs text-zinc-300">
                 {result.technicalSpecs.map((tech, i) => (
                   <li key={i} className="flex items-start gap-2">
-                    <span className="text-[#22c55e] font-bold">•</span>
+                    <span className="text-[#D97757] font-bold">•</span>
                     <span>{tech}</span>
                   </li>
                 ))}

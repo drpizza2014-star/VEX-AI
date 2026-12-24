@@ -237,7 +237,7 @@ export function StaffSettingsModal({
             {savedAt && (
               <span
                 role="status"
-                className="inline-flex items-center gap-1 text-sm md:text-xs font-medium text-[#166A35] dark:text-[#72C792] px-2 py-0.5 rounded-lg bg-[#166A35]/10"
+                className="inline-flex items-center gap-1 text-sm md:text-xs font-medium text-[#C86A4B] dark:text-[#D97757] px-2 py-0.5 rounded-lg bg-[#D97757]/12"
               >
                 <Check className="w-3 h-3" aria-hidden="true" />
                 <span>Saved</span>

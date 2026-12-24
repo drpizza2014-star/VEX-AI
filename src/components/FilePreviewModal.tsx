@@ -75,7 +75,7 @@ export function FilePreviewModal({
       aria-modal="true"
       aria-label={`Preview ${spec.name}`}
     >
-      <div className="w-full max-w-5xl h-[92dvh] sm:h-[88dvh] bg-[#09090B] border border-zinc-800 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+      <div className="w-full max-w-5xl h-[92dvh] sm:h-[88dvh] bg-[#141413] border border-zinc-800 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800 bg-zinc-950">
           <div className="min-w-0 flex items-center gap-2.5">
@@ -341,7 +341,7 @@ function DeckStructuredPreview({ spec }: { spec: GeneratedFileSpec }) {
   );
   return (
     <div className="w-full max-w-3xl space-y-4">
-      <div className="aspect-video bg-[#09090B] border border-zinc-800 rounded-xl p-6 sm:p-10 flex flex-col justify-center">
+      <div className="aspect-video bg-[#141413] border border-zinc-800 rounded-xl p-6 sm:p-10 flex flex-col justify-center">
         <p className="text-[11px] uppercase tracking-widest text-zinc-500 mb-2">Slide 1 · Title</p>
         <h1 className="text-2xl sm:text-4xl font-bold text-white">{deck.title}</h1>
         {deck.subtitle && <p className="text-sm sm:text-base text-zinc-400 mt-3">{deck.subtitle}</p>}
@@ -349,7 +349,7 @@ function DeckStructuredPreview({ spec }: { spec: GeneratedFileSpec }) {
       {deck.slides.map((slide, idx) => (
         <div
           key={idx}
-          className="aspect-video bg-[#111113] border border-zinc-800 rounded-xl p-6 sm:p-10 flex flex-col justify-between"
+          className="aspect-video bg-[#1B1B19] border border-zinc-800 rounded-xl p-6 sm:p-10 flex flex-col justify-between"
         >
           <div>
             <p className="text-[11px] uppercase tracking-widest text-zinc-500 mb-2">

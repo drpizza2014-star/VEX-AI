@@ -1,34 +1,35 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUp,
+  AudioLines,
   Bell,
   Check,
   ChevronDown,
+  Clapperboard,
   Code2,
   Copy,
+  Crown,
   Download,
   Edit3,
   ExternalLink,
+  Globe,
+  HardDrive,
   Heart,
+  Layers,
   Lock,
   LogOut,
   MapPin,
   Menu,
   MessageSquare,
-  Paperclip,
+  Mic,
   Phone,
-  PhoneCall,
   Plus,
-  RotateCcw,
   Settings,
-  ShieldAlert,
   Sparkles,
-  Square,
   Trash2,
   UserPlus,
   Users,
+  Wand2,
   X,
-  Image as ImageIcon,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -42,8 +43,7 @@ import {
   type AiProviderId,
 } from '../config/aiProviders.ts';
 import { useSettings } from '../context/SettingsContext.tsx';
-import { CRUST_PRESETS, SCENARIO_PROMPTS } from '../data/presets.ts';
-import { sanitizeSafeHttpUrl } from '../lib/chatLinks.ts';
+import { CRUST_PRESETS } from '../data/presets.ts';
 import { apiUrl } from '../lib/runtimeOrigin.ts';
 import {
   getStaggerDelay,
@@ -72,22 +72,20 @@ import type {
 } from '../types/crust.ts';
 import { CRUST_PLUGINS } from '../plugins/pluginRegistry.ts';
 import { AppSwitcherDropdown } from './AppSwitcherDropdown.tsx';
-import { ApkDownloadBannerButton } from './ApkDownloadBannerButton.tsx';
-import { GeneratedFileCard } from './GeneratedFileCard.tsx';
+import { ChatComposer, type ChatComposerHandle, type DraftCommand } from './ChatComposer.tsx';
+import { ChatMessageList } from './ChatMessageList.tsx';
 import { LiveStatusBadge } from './LiveStatusBadge.tsx';
-import { MessageArrivalText } from './MessageArrivalText.tsx';
 import { ModelPicker } from './ModelPicker.tsx';
-import { VexModelDropdown, VexModelSelectorModal, VexProUpgradeModal } from './VexModelSelector.tsx';
+import { VexModelSelectorModal, VexProUpgradeModal } from './VexModelSelector.tsx';
 import { VexModelsAdminModal } from './VexModelsAdminModal.tsx';
 import {
-  classifyVexTaskComplexity,
+  DEFAULT_VEX_EFFORT,
   DEFAULT_VEX_MODEL_CONFIGS,
-  estimateVexQuotaCost,
   formatQuotaPct,
+  type VexEffortLevel,
   type VexModelId,
   type VexModelsPublicState,
 } from '../lib/vexModels.ts';
-import { PrivatePhotoImg } from './PrivatePhotoImg.tsx';
 import { StaffSettingsModal } from './StaffSettingsModal.tsx';
 import { VexLogoMark } from './VexLogo.tsx';
 import { usePWAInstall } from '../hooks/usePWAInstall.ts';
@@ -96,12 +94,54 @@ const TIP_CARD_DISMISSED_KEY = 'crust-ai-tip-closed';
 const WHATS_NEW_DISMISSED_PREFIX = 'crust-ai-whatsnew-closed:';
 const FEEDBACK_DONE_KEY = 'crust-ai-feedback-closed';
 
-const QUICK_REPLY_BUTTONS = [
-  'Find official Python download link',
-  'Write a copy-ready JS debounce script',
-  'Create a secret code word system',
-  'Explain REST vs GraphQL briefly',
-] as const;
+type BrowserSpeechRecognition = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort?: () => void;
+};
+
+function getSpeechRecognitionCtor(): (new () => BrowserSpeechRecognition) | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => BrowserSpeechRecognition;
+    webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+function getSpeechErrorMessage(code?: string): string {
+  switch (code) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'Microphone access was denied. Please allow microphone permission in your browser settings.';
+    case 'audio-capture':
+      return 'No microphone was detected. Connect a microphone and try again.';
+    case 'no-speech':
+      return 'No speech detected. Tap the microphone and try again.';
+    case 'network':
+      return 'Speech recognition needs an internet connection right now.';
+    default:
+      return 'Voice input could not start. Please try again.';
+  }
+}
+
+const SIDEBAR_NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: typeof MessageSquare }> = [
+  { id: 'workspace', label: 'Workspace', icon: Layers },
+  { id: 'code', label: 'Code', icon: Code2 },
+  { id: 'my-files', label: 'VEX Drive', icon: HardDrive },
+  { id: 'video-3d', label: '3D Video', icon: Clapperboard },
+  { id: 'html-studio', label: 'HTML Studio', icon: Globe },
+  { id: 'prompt-engineer', label: 'Prompt Studio', icon: Wand2 },
+  { id: 'vex-pro', label: 'VEX Pro', icon: Crown },
+  { id: 'friends', label: 'Friends', icon: Users },
+  { id: 'settings', label: 'Settings', icon: Settings },
+];
 
 function formatTokenCount(count: number): string {
   return Math.max(0, Math.floor(count)).toLocaleString('en-US');
@@ -156,8 +196,10 @@ interface AssistantViewProps {
   modelSelectionError?: string | null;
   onSelectModel?: (modelId: CrustModelId) => void;
   activeVexModelId?: VexModelId;
+  activeVexEffort?: VexEffortLevel;
   vexModelsState?: VexModelsPublicState | null;
   onSelectVexModel?: (modelId: VexModelId) => void;
+  onSelectVexEffort?: (effort: VexEffortLevel) => void;
   onRefreshVexModelsState?: (nextState?: VexModelsPublicState) => void;
   pluginsEnabled?: UserPluginStates;
   isUpdatingPlugin?: boolean;
@@ -165,8 +207,9 @@ interface AssistantViewProps {
   threads: ChatThread[];
   activeThreadId: string;
   messages: ChatMessage[];
-  draft: string;
-  onDraftChange: (value: string) => void;
+  initialDraft?: string;
+  draftCommand?: DraftCommand;
+  onDraftMirror?: (value: string) => void;
   isLoading: boolean;
   onSelectThread: (threadId: string) => void;
   onNewThread: () => void;
@@ -176,8 +219,7 @@ interface AssistantViewProps {
   onSendMessage: (text: string) => void;
   onStopGeneration?: () => void;
   onRetryLastMessage: () => void;
-  onEditAndResendMessage?: (messageId: string, nextContent: string) => void;
-  onRegenerateMessage?: (assistantMessageId: string) => void;
+  isKeyboardOpen?: boolean;
   onNavigate: (tab: ActiveTab) => void;
   onConfigUpdated: (next: PublicBakeryConfig) => void;
   onOpenContactForm: () => void;
@@ -215,8 +257,10 @@ export function AssistantView({
   modelSelectionError = null,
   onSelectModel,
   activeVexModelId = 'vex-flash',
+  activeVexEffort = DEFAULT_VEX_EFFORT,
   vexModelsState = null,
   onSelectVexModel,
+  onSelectVexEffort,
   onRefreshVexModelsState,
   pluginsEnabled,
   isUpdatingPlugin = false,
@@ -224,8 +268,9 @@ export function AssistantView({
   threads,
   activeThreadId,
   messages,
-  draft,
-  onDraftChange,
+  initialDraft = '',
+  draftCommand,
+  onDraftMirror,
   isLoading,
   onSelectThread,
   onNewThread,
@@ -235,8 +280,7 @@ export function AssistantView({
   onSendMessage,
   onStopGeneration,
   onRetryLastMessage,
-  onEditAndResendMessage,
-  onRegenerateMessage,
+  isKeyboardOpen = false,
   onNavigate,
   onConfigUpdated,
   onOpenContactForm,
@@ -261,11 +305,11 @@ export function AssistantView({
   const isFullMotion = effectiveMotion === 'full';
   const activeConfig = bakeryConfig ?? toPublicBakeryConfig(DEFAULT_BAKERY_CONFIG);
   const assistantName =
-    activeConfig.ASSISTANT_NAME && activeConfig.ASSISTANT_NAME !== 'Crust AI'
+    activeConfig.ASSISTANT_NAME && !/crust|hearth/i.test(activeConfig.ASSISTANT_NAME)
       ? activeConfig.ASSISTANT_NAME
       : 'VEX AI';
   const bakeryName =
-    activeConfig.BAKERY_NAME && activeConfig.BAKERY_NAME !== 'Hearth & Crust Bakery'
+    activeConfig.BAKERY_NAME && !/crust|hearth/i.test(activeConfig.BAKERY_NAME)
       ? activeConfig.BAKERY_NAME
       : 'VEX AI';
 
@@ -287,29 +331,20 @@ export function AssistantView({
   const [staffSettingsOpen, setStaffSettingsOpen] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [vexModelModalOpen, setVexModelModalOpen] = useState(false);
+  const [vexSheetInitialView, setVexSheetInitialView] = useState<'models' | 'effort'>('models');
   const [vexAdminModalOpen, setVexAdminModalOpen] = useState(false);
   const [proUpgradeModalOpen, setProUpgradeModalOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [isTipCardOpen, setIsTipCardOpen] = useState(false);
-  const [introExpanded, setIntroExpanded] = useState(false);
   const activeVexModelConfig = useMemo(() => {
     const found = vexModelsState?.models.find((m) => m.id === activeVexModelId);
     return found ?? DEFAULT_VEX_MODEL_CONFIGS[activeVexModelId];
   }, [vexModelsState, activeVexModelId]);
   const activeVexBalance = vexModelsState?.balances[activeVexModelId] ?? null;
-  const activeVexProLocked =
-    activeVexModelConfig.requiredPlan === 'pro' &&
-    vexModelsState !== null &&
-    !vexModelsState.hasProAccess;
-  const activeVexEstimate = useMemo(() => {
-    const classified = classifyVexTaskComplexity({
-      text: draft,
-      hasPhotos: pendingPhotos.length > 0,
-      historyCount: messages.length,
-    });
-    const cost = estimateVexQuotaCost(activeVexModelConfig, classified.complexity);
-    return { ...classified, ...cost };
-  }, [activeVexModelConfig, draft, messages.length, pendingPhotos.length]);
+  const openVexModelSheet = (view: 'models' | 'effort' = 'models') => {
+    setVexSheetInitialView(view);
+    setVexModelModalOpen(true);
+  };
   const activeModelOption = useMemo(
     () => getCrustModelOption(selectedModelId),
     [selectedModelId]
@@ -352,17 +387,19 @@ export function AssistantView({
 
   const [tipCopied, setTipCopied] = useState(false);
   const [copiedPromptMsgId, setCopiedPromptMsgId] = useState<string | null>(null);
-  const [copiedAiMsgId, setCopiedAiMsgId] = useState<string | null>(null);
-  const [editingUserMsgId, setEditingUserMsgId] = useState<string | null>(null);
-  const [editingUserMsgText, setEditingUserMsgText] = useState('');
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [qrLoadFailed, setQrLoadFailed] = useState(false);
-  const [mascotActivityTick, setMascotActivityTick] = useState(0);
-  const mascotMountRef = useRef(false);
 
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [voiceModeOpen, setVoiceModeOpen] = useState(false);
+  const [voiceModeState, setVoiceModeState] = useState<'idle' | 'listening' | 'thinking' | 'speaking' | 'error'>('idle');
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [voiceStatusText, setVoiceStatusText] = useState('Tap the orb to start speaking');
+
+  const composerRef = useRef<ChatComposerHandle | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
+  const voiceModeRecRef = useRef<BrowserSpeechRecognition | null>(null);
+  const voiceAwaitingReplyRef = useRef(false);
+  const lastSpokenMsgIdRef = useRef<string | null>(null);
   const messagesContainerRef = useRef<HTMLElement | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
@@ -377,14 +414,6 @@ export function AssistantView({
       setMobileSidebarOpen(true);
     }
   }, [openHistorySignal]);
-
-  useEffect(() => {
-    if (!mascotMountRef.current) {
-      mascotMountRef.current = true;
-      return;
-    }
-    setMascotActivityTick((prev) => prev + 1);
-  }, [messages.length, isLoading, draft]);
 
   useEffect(() => {
     if (feedbackDone || feedbackOpen || isLoading || userMessageCount < 3) return;
@@ -409,36 +438,6 @@ export function AssistantView({
     const timer = window.setTimeout(() => setCopiedPromptMsgId(null), 2000);
     return () => window.clearTimeout(timer);
   }, [copiedPromptMsgId]);
-
-  useEffect(() => {
-    if (!copiedAiMsgId) return;
-    const timer = window.setTimeout(() => setCopiedAiMsgId(null), 2000);
-    return () => window.clearTimeout(timer);
-  }, [copiedAiMsgId]);
-
-  const handleCopyMessageText = async (messageId: string, content: string) => {
-    const clean = content.trim();
-    if (!clean) return;
-    try {
-      await navigator.clipboard.writeText(clean);
-      setCopiedAiMsgId(messageId);
-    } catch {
-      try {
-        const el = document.createElement('textarea');
-        el.value = clean;
-        el.setAttribute('readonly', '');
-        el.style.position = 'fixed';
-        el.style.opacity = '0';
-        document.body.appendChild(el);
-        el.select();
-        document.execCommand('copy');
-        document.body.removeChild(el);
-        setCopiedAiMsgId(messageId);
-      } catch {
-        // Ignore clipboard errors in restricted environments
-      }
-    }
-  };
 
   const handleCopyPromptText = async (messageId: string, content: string) => {
     const promptText = extractPromptCodeBlock(content);
@@ -554,11 +553,18 @@ export function AssistantView({
       : REDUCED_MOTION_TRANSITION;
 
   const handleMessagesScroll = () => {
-    const el = messagesContainerRef.current;
-    if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    isNearBottomRef.current = distanceFromBottom <= 80;
-    setShowScrollToBottom(distanceFromBottom > 140);
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = messagesContainerRef.current;
+      if (!el) return;
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      isNearBottomRef.current = distanceFromBottom <= 80;
+      setShowScrollToBottom((prev) => {
+        const next = distanceFromBottom > 140;
+        return prev === next ? prev : next;
+      });
+    });
   };
 
   const scrollToLatestMessage = () => {
@@ -592,30 +598,187 @@ export function AssistantView({
 
     if (el) {
       const behavior: ScrollBehavior =
-        isFullMotion && (userJustSent || messageAdded) && !threadChanged ? 'smooth' : 'auto';
+        isFullMotion && userJustSent && !threadChanged ? 'smooth' : 'auto';
       el.scrollTo({ top: el.scrollHeight, behavior });
     } else {
       threadEndRef.current?.scrollIntoView({
-        behavior: isFullMotion && !threadChanged ? 'smooth' : 'auto',
+        behavior: isFullMotion && userJustSent && !threadChanged ? 'smooth' : 'auto',
       });
     }
   }, [activeThreadId, messages, isLoading, isFullMotion]);
 
   useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    const nextHeight = Math.min(el.scrollHeight, 168);
-    el.style.height = `${Math.max(nextHeight, 44)}px`;
-  }, [draft]);
+    if (!isKeyboardOpen || messages.length === 0 || !isNearBottomRef.current) return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = messagesContainerRef.current;
+      if (el) {
+        el.scrollTo({ top: el.scrollHeight, behavior: 'auto' });
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [isKeyboardOpen, messages.length]);
 
-  const submitMessage = () => {
-    const trimmed = draft.trim();
-    if ((!trimmed && pendingPhotos.length === 0) || isLoading || isUploadingPhoto || isChatLocked || isComposerGated) {
+  useEffect(() => {
+    return () => {
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+      try {
+        voiceModeRecRef.current?.abort?.();
+        voiceModeRecRef.current?.stop();
+      } catch {
+        // Ignore cleanup errors
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const stopVoiceModeListening = () => {
+    try {
+      voiceModeRecRef.current?.abort?.();
+      voiceModeRecRef.current?.stop();
+    } catch {
+      // Ignore cleanup errors
+    }
+    voiceModeRecRef.current = null;
+  };
+
+  const closeVoiceMode = () => {
+    stopVoiceModeListening();
+    voiceAwaitingReplyRef.current = false;
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setVoiceModeOpen(false);
+    setVoiceModeState('idle');
+    setVoiceTranscript('');
+  };
+
+  const startVoiceModeListening = () => {
+    if (isChatLocked || isComposerGated) {
+      setVoiceModeState('error');
+      setVoiceStatusText('Chat is currently unavailable.');
       return;
     }
-    onSendMessage(trimmed || 'Please help me check this photo.');
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setVoiceModeState('error');
+      setVoiceStatusText('Voice mode requires browser speech recognition (Chrome or Edge).');
+      return;
+    }
+    stopVoiceModeListening();
+    setVoiceTranscript('');
+    setVoiceModeState('listening');
+    setVoiceStatusText('Listening… speak now');
+
+    try {
+      const recognition = new Ctor();
+      recognition.lang = typeof navigator !== 'undefined' ? navigator.language || 'en-US' : 'en-US';
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      let latestTranscript = '';
+
+      recognition.onresult = (event) => {
+        let collected = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const item = event.results[i];
+          if (item && item[0]?.transcript) {
+            collected += item[0].transcript;
+          }
+        }
+        latestTranscript = collected.trim();
+        setVoiceTranscript(latestTranscript);
+      };
+      recognition.onerror = (event) => {
+        if (event.error === 'aborted') return;
+        setVoiceModeState('error');
+        setVoiceStatusText(getSpeechErrorMessage(event.error));
+        voiceModeRecRef.current = null;
+      };
+      recognition.onend = () => {
+        voiceModeRecRef.current = null;
+        if (latestTranscript) {
+          voiceAwaitingReplyRef.current = true;
+          setVoiceModeState('thinking');
+          setVoiceStatusText('VEX is thinking…');
+          onSendMessage(latestTranscript);
+        } else {
+          setVoiceModeState((prev) => (prev === 'error' ? prev : 'idle'));
+          setVoiceStatusText((prev) =>
+            prev.startsWith('Listening') ? 'Tap the orb to speak again' : prev
+          );
+        }
+      };
+
+      voiceModeRecRef.current = recognition;
+      recognition.start();
+    } catch {
+      setVoiceModeState('error');
+      setVoiceStatusText('Could not access the microphone. Check permissions.');
+    }
   };
+
+  const handleOpenVoiceMode = (stopDictation?: () => void) => {
+    stopDictation?.();
+    setVoiceModeOpen(true);
+    startVoiceModeListening();
+  };
+
+  useEffect(() => {
+    if (!voiceModeOpen || !voiceAwaitingReplyRef.current || isLoading) return;
+    const latestAssistant = [...messages]
+      .reverse()
+      .find((m) => m.role === 'assistant' && !m.isStreaming && m.content.trim().length > 0);
+    if (!latestAssistant || latestAssistant.id === lastSpokenMsgIdRef.current) return;
+
+    lastSpokenMsgIdRef.current = latestAssistant.id;
+    voiceAwaitingReplyRef.current = false;
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const plain = latestAssistant.content
+          .replace(/```[\s\S]*?```/g, ' ')
+          .replace(/[#*_`>~]/g, '')
+          .slice(0, 600)
+          .trim();
+        if (!plain) {
+          setVoiceModeState('idle');
+          setVoiceStatusText('Reply ready. Tap to speak again.');
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(plain);
+        utterance.rate = 1.02;
+        utterance.onstart = () => {
+          setVoiceModeState('speaking');
+          setVoiceStatusText('VEX is speaking…');
+        };
+        utterance.onend = () => {
+          setVoiceModeState('idle');
+          setVoiceStatusText('Tap the orb to continue');
+        };
+        utterance.onerror = () => {
+          setVoiceModeState('idle');
+          setVoiceStatusText('Reply ready. Tap to speak again.');
+        };
+        setVoiceModeState('speaking');
+        setVoiceStatusText('VEX is speaking…');
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        setVoiceModeState('idle');
+        setVoiceStatusText('Reply ready. Tap to speak again.');
+      }
+    } else {
+      setVoiceModeState('idle');
+      setVoiceStatusText('Reply ready in chat.');
+    }
+  }, [voiceModeOpen, isLoading, messages]);
 
   const handleDismissWhatsNew = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -685,39 +848,10 @@ export function AssistantView({
       ? `Updates: ${specialsItems.join(', ')}`
       : "New updates available";
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    submitMessage();
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      submitMessage();
-    }
-  };
-
-  const handleAttachTextFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const snippet = text.slice(0, 2000).trim();
-      onDraftChange(
-        draft
-          ? `${draft}\n\n[Attached: ${file.name}]\n${snippet}`
-          : `[Attached: ${file.name}]\n${snippet}`
-      );
-      textareaRef.current?.focus();
-    } finally {
-      e.target.value = '';
-    }
-  };
-
   let sidebarStaggerIndex = 0;
 
   const sidebarContent = (
-    <div className="flex flex-col h-full min-h-0 overflow-y-auto touch-scroll bg-zinc-50 dark:bg-[#0D0D0F] border-r border-zinc-200 dark:border-zinc-800">
+    <div className="flex flex-col h-full min-h-0 overflow-y-auto touch-scroll bg-zinc-50 dark:bg-[#1B1B19] border-r border-zinc-200 dark:border-[#343431]">
       {/* Sidebar Top: Brand & New Chat */}
       <div className="shrink-0 p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -735,7 +869,7 @@ export function AssistantView({
             transition={microTransition}
             onClick={() => setMobileSidebarOpen(false)}
             aria-label="Close sidebar"
-            className="lg:hidden min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] cursor-pointer"
+            className="lg:hidden min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </motion.button>
@@ -749,7 +883,7 @@ export function AssistantView({
             onNewThread();
             setMobileSidebarOpen(false);
           }}
-          className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#18181B] border border-[#E4E4E7] dark:border-[#27272A] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] text-sm font-medium text-[#09090B] dark:text-[#FAFAFA] flex items-center gap-2.5 cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-text)]"
+          className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-[#20201E] border border-[#E4E4E7] dark:border-[#343431] hover:bg-[#E4E4E7] dark:hover:bg-[#2B2B28] text-sm font-medium text-[#141413] dark:text-[#F5F4F0] flex items-center gap-2.5 cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-text)]"
         >
           <Plus className="w-4 h-4 shrink-0 text-[#52525B] dark:text-[#A1A1AA]" aria-hidden="true" />
           <span>New chat</span>
@@ -913,7 +1047,7 @@ export function AssistantView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <span className="text-xs font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                        <span className="text-xs font-semibold text-[#141413] dark:text-[#FAFAFA]">
                           {plugin.name}
                         </span>
                         <button
@@ -921,20 +1055,15 @@ export function AssistantView({
                           disabled={!isEnabled}
                           onClick={() => {
                             if (!isEnabled) return;
-                            onDraftChange(
-                              draft.trim().startsWith(plugin.trigger)
-                                ? draft
-                                : `${plugin.trigger} ${draft}`.trimStart()
-                            );
+                            composerRef.current?.applyPrefix(plugin.trigger);
                             setMobileSidebarOpen(false);
-                            textareaRef.current?.focus();
                           }}
                           title={
                             isEnabled
                               ? `Insert ${plugin.trigger} in message`
                               : `${plugin.name} is turned off`
                           }
-                          className="px-1.5 py-0.5 rounded-md border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] font-mono text-[10px] text-[#52525B] dark:text-[#A1A1AA] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="px-1.5 py-0.5 rounded-md border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1B1B19] font-mono text-[10px] text-[#52525B] dark:text-[#A1A1AA] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {plugin.trigger}
                         </button>
@@ -1014,46 +1143,42 @@ export function AssistantView({
           )}
         </AnimatePresence>
 
-        {/* Quick Navigation Strip in Sidebar */}
+        {/* Full App Navigation in Sidebar (keeps all tools accessible without bottom nav) */}
         <div className="mb-2 space-y-1.5">
           <button
             type="button"
             onClick={() => {
               setMobileSidebarOpen(false);
-              setVexModelModalOpen(true);
+              openVexModelSheet('models');
             }}
-            className="sm:hidden w-full min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center justify-between gap-2 hover:border-[#22C55E]/50 cursor-pointer"
+            className="sm:hidden w-full min-h-[42px] px-3 rounded-xl bg-[#20201E] border border-[#343431] text-xs font-semibold text-[#F5F4F0] flex items-center justify-between gap-2 hover:bg-[#2B2B28] cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-[#22C55E] dark:text-[#4ADE80] shrink-0" aria-hidden="true" />
+              <Sparkles className="w-3.5 h-3.5 text-[#D97757] shrink-0" aria-hidden="true" />
               <span className="truncate">{activeVexModelConfig.name}</span>
             </span>
-            <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" aria-hidden="true" />
+            <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[#A5A49F]" aria-hidden="true" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setMobileSidebarOpen(false);
-              onNavigate('friends');
-            }}
-            className="sm:hidden w-full min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center gap-2 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-          >
-            <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Friends</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMobileSidebarOpen(false);
-              onNavigate('code');
-            }}
-            className="w-full min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-900 dark:text-zinc-100 inline-flex items-center justify-center gap-2 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-          >
-            <Code2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>VEX Code Editor</span>
-          </button>
+          <nav aria-label="VEX tools" className="grid grid-cols-2 gap-1.5">
+            {SIDEBAR_NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setMobileSidebarOpen(false);
+                  onNavigate(id);
+                }}
+                className="min-h-[38px] px-2.5 rounded-xl bg-[#20201E] border border-[#343431] text-xs font-medium text-[#A5A49F] hover:text-[#F5F4F0] hover:bg-[#2B2B28] inline-flex items-center gap-1.5 cursor-pointer transition-colors min-w-0"
+              >
+                <Icon
+                  className={`w-3.5 h-3.5 shrink-0 ${id === 'vex-pro' ? 'text-[#D97757]' : ''}`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+          </nav>
         </div>
 
         {!isInstalledApp ? (
@@ -1090,7 +1215,16 @@ export function AssistantView({
   );
 
   return (
-    <div className="flex flex-1 min-h-0 h-full w-full overflow-hidden safe-x bg-white dark:bg-[#09090B] text-[#09090B] dark:text-[#FAFAFA]">
+    <motion.div
+      initial={effectiveMotion === 'off' ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={
+        effectiveMotion === 'off'
+          ? INSTANT_TRANSITION
+          : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+      }
+      className="flex flex-1 min-h-0 h-full w-full overflow-hidden safe-x bg-white dark:bg-[#141413] text-[#141413] dark:text-[#FAFAFA]"
+    >
       {/* Desktop Left Sidebar */}
       <aside aria-label="Chat history" className="hidden lg:block w-[264px] shrink-0 h-full safe-top safe-bottom">
         {sidebarContent}
@@ -1125,7 +1259,7 @@ export function AssistantView({
       {/* Main Conversation Column */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full">
         {/* Minimal Calm Header */}
-        <header className="min-h-16 md:min-h-14 py-1.5 sm:py-0 sm:h-14 shrink-0 safe-top-header px-4 sm:px-6 border-b border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-between gap-2 sm:gap-4 bg-white dark:bg-[#09090B]">
+        <header className="h-12 md:h-14 shrink-0 safe-top-header px-3 sm:px-6 border-b border-[#E4E4E7] dark:border-[#343431]/80 flex items-center justify-between gap-2 sm:gap-4 bg-white dark:bg-[#141413]">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <motion.button
               type="button"
@@ -1133,13 +1267,13 @@ export function AssistantView({
               transition={microTransition}
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Open chat history"
-              className="lg:hidden min-h-[44px] min-w-[40px] sm:min-w-[44px] sm:-ml-1 rounded-xl flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] cursor-pointer shrink-0"
+              className="lg:hidden min-h-[40px] min-w-[40px] -ml-1 rounded-xl flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </motion.button>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 min-w-0">
-                <h1 className="font-display text-base md:text-sm font-semibold md:font-medium leading-tight text-[#09090B] dark:text-[#FAFAFA] whitespace-nowrap shrink-0 sm:shrink sm:truncate">
+                <h1 className="font-display text-sm sm:text-[15px] md:text-sm font-semibold md:font-medium leading-tight text-[#141413] dark:text-[#FAFAFA] whitespace-nowrap shrink-0 sm:shrink sm:truncate">
                   <span className="sm:hidden">{assistantName}</span>
                   <span className="hidden sm:inline">
                     {activeThread?.title && activeThread.title !== 'New conversation'
@@ -1152,9 +1286,9 @@ export function AssistantView({
               <div className="hidden sm:flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setVexModelModalOpen(true)}
+                  onClick={() => openVexModelSheet('models')}
                   aria-label={`Active model: ${activeVexModelConfig.name}. Switch model or view quota`}
-                  className="min-h-[40px] md:min-h-0 py-0.5 md:py-0 inline-flex items-center gap-1.5 text-sm md:text-xs leading-snug md:leading-tight font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] cursor-pointer text-left max-w-full min-w-0"
+                  className="min-h-[40px] md:min-h-0 py-0.5 md:py-0 inline-flex items-center gap-1.5 text-sm md:text-xs leading-snug md:leading-tight font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer text-left max-w-full min-w-0"
                 >
                   <span className="truncate whitespace-nowrap font-semibold text-zinc-900 dark:text-zinc-100">
                     {activeVexModelConfig.name}
@@ -1169,14 +1303,23 @@ export function AssistantView({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+          <motion.div
+            initial={effectiveMotion === 'off' ? false : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={
+              effectiveMotion === 'off'
+                ? INSTANT_TRANSITION
+                : { duration: 0.32, delay: 0.14, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative"
+          >
             <motion.button
               type="button"
               whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
               transition={microTransition}
               onClick={() => onNavigate('friends')}
               aria-label="Friends and direct messages"
-              className="hidden sm:flex min-h-[44px] min-w-[44px] md:px-3 rounded-xl items-center justify-center gap-1.5 text-sm md:text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#111113] cursor-pointer transition-colors duration-150"
+              className="hidden sm:flex min-h-[44px] min-w-[44px] md:px-3 rounded-xl items-center justify-center gap-1.5 text-sm md:text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#1B1B19] cursor-pointer transition-colors duration-150"
             >
               <Users className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
               <span className="hidden md:inline">Friends</span>
@@ -1197,7 +1340,7 @@ export function AssistantView({
                   }}
                   aria-expanded={notifOpen}
                   aria-label={`Notifications${unreadNotificationCount > 0 ? ` (${unreadNotificationCount} unread)` : ''}`}
-                  className="relative min-h-[44px] min-w-[40px] sm:min-w-[44px] px-1.5 sm:px-2 rounded-xl flex items-center justify-center gap-1 text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#111113] cursor-pointer transition-colors duration-150"
+                  className="relative min-h-[44px] min-w-[40px] sm:min-w-[44px] px-1.5 sm:px-2 rounded-xl flex items-center justify-center gap-1 text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#1B1B19] cursor-pointer transition-colors duration-150"
                 >
                   <Bell className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
                   {unreadNotificationCount > 0 && (
@@ -1211,10 +1354,10 @@ export function AssistantView({
                   <div
                     role="dialog"
                     aria-label="Notifications"
-                    className="absolute right-0 mt-2 w-72 max-w-[85vw] rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#111113] p-3 shadow-lg z-50 space-y-2"
+                    className="absolute right-0 mt-2 w-72 max-w-[85vw] rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#1B1B19] p-3 shadow-lg z-50 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm md:text-xs font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                      <span className="text-sm md:text-xs font-semibold text-[#141413] dark:text-[#FAFAFA]">
                         Notifications
                       </span>
                       <button
@@ -1240,9 +1383,9 @@ export function AssistantView({
                               setNotifOpen(false);
                               onOpenNotificationTarget?.(item);
                             }}
-                            className="w-full min-h-[48px] text-left rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] p-2.5 space-y-0.5 cursor-pointer"
+                            className="w-full min-h-[48px] text-left rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141413] hover:bg-[#F4F4F5] dark:hover:bg-[#18181B] p-2.5 space-y-0.5 cursor-pointer"
                           >
-                            <div className="text-sm md:text-xs font-semibold text-[#09090B] dark:text-[#FAFAFA] truncate">
+                            <div className="text-sm md:text-xs font-semibold text-[#141413] dark:text-[#FAFAFA] truncate">
                               {item.title}
                             </div>
                             <div className="text-xs text-[#52525B] dark:text-[#A1A1AA] truncate">
@@ -1264,7 +1407,7 @@ export function AssistantView({
               onClick={() => setHoursCardOpen((prev) => !prev)}
               aria-expanded={hoursCardOpen}
               aria-label="Store location and contact"
-              className="hidden sm:flex min-h-[44px] min-w-[44px] rounded-xl items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#111113] cursor-pointer transition-colors duration-150"
+              className="hidden sm:flex min-h-[44px] min-w-[44px] rounded-xl items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#1B1B19] cursor-pointer transition-colors duration-150"
             >
               <MapPin className="w-4 h-4" aria-hidden="true" />
             </motion.button>
@@ -1276,7 +1419,7 @@ export function AssistantView({
                 transition={microTransition}
                 onClick={handleToggleTipCard}
                 aria-expanded={isTipCardOpen}
-                className="hidden md:inline-flex min-h-[44px] px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-xs font-medium text-[#09090B] dark:text-[#FAFAFA] items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150"
+                className="hidden md:inline-flex min-h-[44px] px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1B1B19] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-xs font-medium text-[#141413] dark:text-[#FAFAFA] items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150"
               >
                 <Heart className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
                 <span>Support us</span>
@@ -1302,9 +1445,9 @@ export function AssistantView({
                         ? `Bonus expires ${formatShortDate(tokenBalance.bonusExpiresAt)}`
                         : `Base allowance resets ${formatShortDate(tokenBalance.nextAllowanceAt)}`
                     }
-                    className="hidden sm:block min-h-[38px] px-2.5 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#111113] hover:bg-[#F1EEE5] dark:hover:bg-[#18181B] text-left cursor-pointer transition-colors"
+                    className="hidden sm:block min-h-[38px] px-2.5 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#1B1B19] hover:bg-[#F1EEE5] dark:hover:bg-[#18181B] text-left cursor-pointer transition-colors"
                   >
-                    <span className="block font-mono text-xs font-semibold tabular-nums text-[#09090B] dark:text-[#FAFAFA] whitespace-nowrap">
+                    <span className="block font-mono text-xs font-semibold tabular-nums text-[#141413] dark:text-[#FAFAFA] whitespace-nowrap">
                       {formatTokenCount(tokenBalance.totalRemaining)} tokens
                     </span>
                     <span className="hidden sm:block text-xs leading-tight text-[#52525B] dark:text-[#A1A1AA] whitespace-nowrap">
@@ -1316,7 +1459,7 @@ export function AssistantView({
                     </span>
                   </button>
                 )}
-                <span className="hidden lg:inline-block max-w-[110px] truncate text-xs font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                <span className="hidden lg:inline-block max-w-[110px] truncate text-xs font-medium text-[#141413] dark:text-[#FAFAFA]">
                   {currentUser.name}
                 </span>
                 <motion.button
@@ -1325,7 +1468,7 @@ export function AssistantView({
                   transition={microTransition}
                   onClick={onSignOut}
                   aria-label="Sign out"
-                  className="min-h-[44px] min-w-[40px] sm:min-w-[44px] px-2.5 sm:px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-sm md:text-xs font-medium text-[#09090B] dark:text-[#FAFAFA] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150"
+                  className="min-h-[44px] min-w-[40px] sm:min-w-[44px] px-2.5 sm:px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1B1B19] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-sm md:text-xs font-medium text-[#141413] dark:text-[#FAFAFA] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150"
                 >
                   <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">Sign out</span>
@@ -1349,17 +1492,17 @@ export function AssistantView({
               whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
               transition={microTransition}
               onClick={() => setStaffSettingsOpen(true)}
-              aria-label="Staff settings"
-              className="min-h-[44px] min-w-[40px] sm:min-w-[44px] rounded-xl flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#111113] cursor-pointer transition-colors duration-150 shrink-0"
+              aria-label="Settings"
+              className="hidden sm:flex min-h-[40px] min-w-[40px] sm:min-w-[44px] rounded-xl items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] hover:bg-[#F4F4F5] dark:hover:bg-[#1B1B19] cursor-pointer transition-colors duration-150 shrink-0"
             >
-              <Settings className="w-5 h-5 sm:w-4 sm:h-4" aria-hidden="true" />
+              <Settings className="w-4 h-4" aria-hidden="true" />
             </motion.button>
-          </div>
+          </motion.div>
         </header>
 
         {/* "What's new" One-Line Banner */}
         {showWhatsNewBanner && (
-          <div className="shrink-0 py-1 sm:py-1.5 border-b border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113]">
+          <div className="shrink-0 py-1 sm:py-1.5 border-b border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1B1B19]">
             <div className="app-container flex items-center justify-between gap-3 sm:gap-2">
               <button
                 type="button"
@@ -1367,7 +1510,7 @@ export function AssistantView({
                 onClick={() => {
                   onSendMessage("What's today's special?");
                 }}
-                className="min-h-[48px] md:min-h-0 min-w-0 flex-1 text-left text-sm md:text-xs font-medium text-[#09090B] dark:text-[#FAFAFA] truncate hover:underline cursor-pointer disabled:opacity-50 py-1"
+                className="min-h-[48px] md:min-h-0 min-w-0 flex-1 text-left text-sm md:text-xs font-medium text-[#141413] dark:text-[#FAFAFA] truncate hover:underline cursor-pointer disabled:opacity-50 py-1"
               >
                 {whatsNewBannerText}
               </button>
@@ -1375,7 +1518,7 @@ export function AssistantView({
                 type="button"
                 onClick={handleDismissWhatsNew}
                 aria-label="Close today's update banner"
-                className="min-h-[48px] min-w-[48px] md:min-h-[28px] md:min-w-[28px] rounded-lg flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] cursor-pointer shrink-0"
+                className="min-h-[48px] min-w-[48px] md:min-h-[28px] md:min-w-[28px] rounded-lg flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
               </button>
@@ -1383,473 +1526,34 @@ export function AssistantView({
           </div>
         )}
 
-        {/* Scrollable Message Thread (100% phone width, <=720px desktop) */}
+        {/* Scrollable Message Thread / Smooth Home Screen Greeting */}
         <div className="relative flex-1 min-h-0 flex flex-col">
           <main
             ref={messagesContainerRef}
             onScroll={handleMessagesScroll}
-            className="flex-1 min-h-0 overflow-y-auto overflow-x-clip touch-scroll overscroll-y-auto pt-5 pb-6 sm:pt-8 sm:pb-8"
+            className={`flex-1 min-h-0 overflow-y-auto overflow-x-clip touch-scroll overscroll-y-auto ${
+              messages.length === 0 ? 'flex flex-col' : 'pt-4 pb-4 sm:pt-6 sm:pb-6'
+            }`}
           >
-            <div className="app-container flex flex-col min-w-0">
-            {messages.length === 0 ? (
-              <div className="my-auto py-8 sm:py-12 text-center space-y-4 sm:space-y-5">
-                <div className="flex justify-center">
-                  <VexLogoMark size={52} />
-                </div>
-                <motion.h2
-                  initial={isFullMotion ? { opacity: 0, y: 8 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={appearTransition}
-                  className="font-display text-2xl sm:text-3xl font-semibold leading-[1.18] tracking-tight text-zinc-950 dark:text-white [text-wrap:balance]"
-                >
-                  {activeConfig.GREETING &&
-                  !activeConfig.GREETING.includes('Hearth & Crust') &&
-                  activeConfig.GREETING.trim() !== 'Gemini. Helium. Speed.'
-                    ? activeConfig.GREETING
-                    : 'Your AI. Your intelligence. Your VEX.'}
-                </motion.h2>
-                <div className="mx-auto md:max-w-[52ch] space-y-1.5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#16A34A] dark:text-[#4ADE80]">
-                    Your AI. Your intelligence. Your VEX.
-                  </p>
-                  <p
-                    className={`text-sm sm:text-base leading-relaxed text-zinc-600 dark:text-zinc-400 ${
-                      introExpanded ? '' : 'line-clamp-2 sm:line-clamp-none'
-                    }`}
-                  >
-                    Code generation, structured reasoning, VEX Drive workspace files, and instant answers.
-                  </p>
-                </div>
-
-                <div className="pt-1 flex justify-center">
-                  <ApkDownloadBannerButton
-                    onNavigate={onNavigate}
-                    variant="primary"
-                    className="flex flex-col items-center"
-                  />
-                </div>
-
-                {onSelectModel && (
-                  <div className="hidden sm:block mx-auto w-full md:max-w-md pt-1">
-                    <ModelPicker
-                      selectedModelId={selectedModelId}
-                      userPlan={currentUser?.plan ?? 'free'}
-                      isSignedIn={Boolean(currentUser)}
-                      isUpdating={isUpdatingModel}
-                      errorMessage={modelSelectionError}
-                      onSelectModel={onSelectModel}
-                    />
-                  </div>
-                )}
-
-                <div className="pt-1 sm:pt-2 flex flex-wrap items-center justify-center gap-2">
-                  {QUICK_REPLY_BUTTONS.map((label, idx) => (
-                    <motion.button
-                      key={label}
-                      type="button"
-                      disabled={isLoading || isChatLocked || isOutOfTokens}
-                      initial={
-                        effectiveMotion === 'off'
-                          ? false
-                          : isFullMotion
-                          ? { opacity: 0, y: 8 }
-                          : { opacity: 0 }
-                      }
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        ...appearTransition,
-                        delay: effectiveMotion === 'off' ? 0 : getStaggerDelay(idx),
-                      }}
-                      whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                      onClick={() => {
-                        onSendMessage(label);
-                      }}
-                      className="min-h-[48px] md:min-h-[44px] px-4 py-2 md:py-0 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-base md:text-xs font-medium text-[#09090B] dark:text-[#FAFAFA] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-normal md:whitespace-nowrap transition-colors duration-150"
-                    >
-                      {label}
-                    </motion.button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-6 sm:space-y-8">
-                {messages
-                  .filter(
-                    (msg) =>
-                      msg.content.trim().length > 0 ||
-                      (msg.attachedPhotos?.length ?? 0) > 0 ||
-                      Boolean(msg.imageUrl) ||
-                      Boolean(msg.isStreaming && msg.imagePrompt) ||
-                      msg.isError
-                  )
-                  .map((msg) =>
-                  msg.role === 'user' ? (
-                    <motion.div
-                      key={msg.id}
-                      initial={
-                        msg.isNew && effectiveMotion !== 'off'
-                          ? isFullMotion
-                            ? { opacity: 0, y: 6 }
-                            : { opacity: 0 }
-                          : false
-                      }
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={navTransition}
-                      className="group flex flex-col items-end gap-1.5 vex-msg-enter"
-                    >
-                      {editingUserMsgId === msg.id ? (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const trimmed = editingUserMsgText.trim();
-                            if (!trimmed || isLoading) return;
-                            setEditingUserMsgId(null);
-                            onEditAndResendMessage?.(msg.id, trimmed);
-                          }}
-                          className="w-full max-w-[92%] md:max-w-[82%] rounded-2xl border border-[#22C55E]/50 bg-zinc-950 dark:bg-[#111113] p-3.5 space-y-2.5"
-                        >
-                          <textarea
-                            value={editingUserMsgText}
-                            onChange={(e) => setEditingUserMsgText(e.target.value)}
-                            rows={3}
-                            autoFocus
-                            aria-label="Edit message"
-                            className="w-full rounded-xl bg-zinc-900 border border-zinc-700 p-2.5 text-sm text-white focus:outline-none focus:border-[#22C55E]"
-                          />
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setEditingUserMsgId(null)}
-                              className="min-h-[34px] px-3 rounded-lg border border-zinc-700 text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="submit"
-                              disabled={!editingUserMsgText.trim() || isLoading}
-                              className="min-h-[34px] px-3.5 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-[#052E16] text-xs font-semibold cursor-pointer disabled:opacity-50"
-                            >
-                              Save &amp; Resend
-                            </button>
-                          </div>
-                        </form>
-                      ) : (
-                        <>
-                          <div className="w-fit max-w-[88%] md:max-w-[78%] rounded-2xl rounded-br-sm bg-zinc-900 text-white dark:bg-[#161619] dark:text-zinc-100 border border-zinc-800 dark:border-[#22C55E]/25 px-4 py-3 text-[0.96875rem] leading-[1.5] space-y-2 break-words shadow-sm">
-                            {msg.attachedPhotos && msg.attachedPhotos.length > 0 && (
-                              <div className="flex flex-wrap gap-2">
-                                {msg.attachedPhotos.map((photo) => (
-                                  <PrivatePhotoImg
-                                    key={photo.id}
-                                    url={photo.url}
-                                    alt={photo.name || 'Uploaded photo'}
-                                    authToken={authToken}
-                                    className="w-28 h-28 object-cover rounded-xl border border-zinc-700"
-                                  />
-                                ))}
-                              </div>
-                            )}
-                            {msg.content && (
-                              <div className="whitespace-pre-wrap break-words">{msg.content}</div>
-                            )}
-                          </div>
-                          {onEditAndResendMessage && !isLoading && !isChatLocked && msg.content.trim().length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingUserMsgId(msg.id);
-                                setEditingUserMsgText(msg.content);
-                              }}
-                              aria-label="Edit and resend message"
-                              className="opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-[#16A34A] dark:hover:text-[#4ADE80] inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer"
-                            >
-                              <Edit3 className="w-3 h-3" aria-hidden="true" />
-                              <span>Edit</span>
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </motion.div>
-                  ) : (
-                    <article
-                      key={msg.id}
-                      className="vex-msg-enter w-full max-w-[96%] md:max-w-[88%] rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/90 p-4 space-y-3 min-w-0"
-                    >
-                      <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
-                        <VexLogoMark size={18} />
-                        <span className="font-display font-semibold tracking-[0.04em] text-zinc-950 dark:text-white">
-                          {assistantName}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">{msg.timestamp}</span>
-                      </div>
-
-                      {msg.isError ? (
-                        <div className="rounded-xl bg-white sm:bg-[#F4F4F5] dark:bg-[#09090B] sm:dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] p-4 flex flex-wrap items-center justify-between gap-3">
-                          <p className="text-base md:text-[0.9375rem] leading-[1.45] md:leading-[1.5] text-[#09090B] dark:text-[#FAFAFA] md:max-w-[56ch] break-words">
-                            {msg.content}
-                          </p>
-                          <motion.button
-                            type="button"
-                            disabled={isLoading}
-                            whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                            transition={microTransition}
-                            onClick={onRetryLastMessage}
-                            className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl bg-[var(--accent-bg)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-sm md:text-xs font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                          >
-                            <RotateCcw className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" aria-hidden="true" />
-                            <span>Try again</span>
-                          </motion.button>
-                        </div>
-                      ) : msg.isStreaming && msg.imagePrompt && !msg.imageUrl ? (
-                        <div
-                          role="status"
-                          aria-live="polite"
-                          className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] p-4 space-y-2 max-w-full"
-                        >
-                          <div className="flex items-center gap-2 text-sm md:text-xs font-medium text-[#09090B] dark:text-[#FAFAFA]">
-                            <span className="w-2 h-2 rounded-full bg-[var(--accent-bg)] animate-pulse shrink-0" />
-                            <span>{msg.content || 'Generating image...'}</span>
-                          </div>
-                          <p className="text-sm md:text-xs text-[#52525B] dark:text-[#A1A1AA] truncate">
-                            {msg.imagePrompt}
-                          </p>
-                        </div>
-                      ) : msg.imageUrl ? (
-                        <div className="space-y-2.5 max-w-full">
-                          <div className="w-full md:max-w-[460px] overflow-hidden rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113]">
-                            <img
-                              src={apiUrl(msg.imageUrl)}
-                              alt={msg.imageAlt || msg.imagePrompt || 'Generated image'}
-                              className="block w-full max-w-full h-auto object-contain"
-                            />
-                          </div>
-                          <div className="flex flex-wrap items-center gap-3 sm:gap-2">
-                            <motion.button
-                              type="button"
-                              whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                              transition={microTransition}
-                              onClick={() =>
-                                void handleDownloadGeneratedImage(msg.imageUrl!, msg.imagePrompt)
-                              }
-                              className="min-h-[48px] md:min-h-[38px] px-4 md:px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white sm:bg-[#F4F4F5] dark:bg-[#111113] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-sm md:text-xs font-medium text-[#09090B] dark:text-[#FAFAFA] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                            >
-                              <Download className="w-4 h-4 md:w-3.5 md:h-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
-                              <span>Download</span>
-                            </motion.button>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          {msg.isAutoPrompt && !msg.isStreaming && (
-                            <p className="text-base md:text-sm font-medium text-[#09090B] dark:text-[#FAFAFA]">
-                              Here&apos;s a ready-to-paste prompt:
-                            </p>
-                          )}
-                          <MessageArrivalText
-                            text={msg.content}
-                            animateArrival={Boolean(msg.isNew)}
-                            isStreaming={Boolean(msg.isStreaming)}
-                            className="text-base md:text-[0.96875rem] leading-[1.5] md:leading-[1.65] text-[#09090B] dark:text-[#FAFAFA] break-words"
-                          />
-
-                          {msg.generatedFiles && msg.generatedFiles.length > 0 && (
-                            <div className="pt-1.5 space-y-2.5 max-w-full">
-                              {msg.generatedFiles.map((fileSpec) => (
-                                <GeneratedFileCard
-                                  key={fileSpec.id}
-                                  spec={fileSpec}
-                                  source="chat"
-                                  onRetry={onRetryLastMessage}
-                                />
-                              ))}
-                            </div>
-                          )}
-
-                          {msg.fileBuildError && (
-                            <div className="pt-1.5 rounded-xl border border-red-900/70 bg-red-950/40 p-3 flex flex-wrap items-center justify-between gap-2 max-w-lg">
-                              <p className="text-xs text-red-200 flex-1 min-w-[160px]">
-                                {msg.fileBuildError}
-                              </p>
-                              <button
-                                type="button"
-                                disabled={isLoading}
-                                onClick={onRetryLastMessage}
-                                className="min-h-[36px] px-3 rounded-lg bg-white text-zinc-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                                Retry
-                              </button>
-                            </div>
-                          )}
-
-                          {!msg.isStreaming && msg.content.trim().length > 0 && (
-                            <div className="pt-1 flex flex-wrap items-center gap-2">
-                              <motion.button
-                                type="button"
-                                whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                                transition={microTransition}
-                                onClick={() => void handleCopyMessageText(msg.id, msg.content)}
-                                className="min-h-[34px] px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0D0D0F] hover:border-[#22C55E]/40 text-xs font-medium text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                              >
-                                {copiedAiMsgId === msg.id ? (
-                                  <>
-                                    <Check className="w-3.5 h-3.5 text-[#16A34A] dark:text-[#4ADE80] shrink-0" aria-hidden="true" />
-                                    <span className="text-[#16A34A] dark:text-[#4ADE80]">Copied</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                    <span>Copy</span>
-                                  </>
-                                )}
-                              </motion.button>
-
-                              {onRegenerateMessage && !isChatLocked && (
-                                <motion.button
-                                  type="button"
-                                  disabled={isLoading}
-                                  whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                                  transition={microTransition}
-                                  onClick={() => onRegenerateMessage(msg.id)}
-                                  className="min-h-[34px] px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0D0D0F] hover:border-[#22C55E]/40 text-xs font-medium text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                  <span>Regenerate</span>
-                                </motion.button>
-                              )}
-
-                              {(msg.pluginId === 'prompt-maker' || msg.isAutoPrompt) && (
-                                <motion.button
-                                  type="button"
-                                  whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                                  transition={microTransition}
-                                  onClick={() => void handleCopyPromptText(msg.id, msg.content)}
-                                  className="min-h-[34px] px-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0D0D0F] hover:border-[#22C55E]/40 text-xs font-medium text-zinc-700 dark:text-zinc-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                                >
-                                  {copiedPromptMsgId === msg.id ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5 text-[#16A34A] dark:text-[#4ADE80] shrink-0" aria-hidden="true" />
-                                      <span>Copied prompt</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#16A34A] dark:text-[#4ADE80]" aria-hidden="true" />
-                                      <span>Copy prompt</span>
-                                    </>
-                                  )}
-                                </motion.button>
-                              )}
-                            </div>
-                          )}
-
-                          {msg.sources && msg.sources.length > 0 && (
-                            <p className="text-sm md:text-xs leading-[1.5] md:leading-[1.6] text-[#52525B] dark:text-[#A1A1AA] break-words">
-                              <span className="font-medium text-[#09090B] dark:text-[#FAFAFA]">
-                                Sources:{' '}
-                              </span>
-                              {msg.sources.slice(0, 3).map((src, index) => {
-                                const safeSrcUrl = sanitizeSafeHttpUrl(src.url);
-                                return (
-                                  <React.Fragment key={`${src.url}-${index}`}>
-                                    {index > 0 && <span aria-hidden="true"> · </span>}
-                                    {safeSrcUrl ? (
-                                      <a
-                                        href={safeSrcUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="underline underline-offset-2 text-[var(--accent-text)] hover:opacity-80 break-words"
-                                      >
-                                        {src.title}
-                                      </a>
-                                    ) : (
-                                      <span>{src.title}</span>
-                                    )}
-                                  </React.Fragment>
-                                );
-                              })}
-                            </p>
-                          )}
-
-                          {msg.showContactForm && !msg.isStreaming && (
-                            <div className="pt-1">
-                              <motion.button
-                                type="button"
-                                whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                                transition={microTransition}
-                                onClick={onOpenContactForm}
-                                className="min-h-[48px] md:min-h-[40px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white sm:bg-[#F4F4F5] dark:bg-[#111113] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-sm md:text-xs font-medium text-[#09090B] dark:text-[#FAFAFA] inline-flex items-center gap-2 cursor-pointer transition-colors duration-150"
-                              >
-                                <MessageSquare className="w-4 h-4 md:w-3.5 md:h-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
-                                <span>Open Contact Form</span>
-                              </motion.button>
-                            </div>
-                          )}
-                        </>
-                      )}
-
-                      {msg.safetyEscalation?.triggered && (
-                        <div className="rounded-xl bg-[#FAF4E4] dark:bg-[#282115] border border-[#E6D4A1] dark:border-[#6E5321] p-4 text-sm text-[#5E4311] dark:text-[#EFE0B4]">
-                          <div className="flex items-center gap-2 font-semibold">
-                            <PhoneCall className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Immediate Care & Escalation</span>
-                          </div>
-                          <p className="mt-1.5 leading-[1.5]">
-                            If someone is in immediate danger, contact local emergency services right away. Escalate to {msg.safetyEscalation.contact}.
-                          </p>
-                        </div>
-                      )}
-
-                      {msg.actionConfirmation?.required && (
-                        <div className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 text-sm md:text-xs text-[#52525B] dark:text-[#A1A1AA]">
-                            <ShieldAlert className="w-4 h-4 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
-                            <span>
-                              {msg.confirmationStatus === 'confirmed'
-                                ? 'Action confirmed by you'
-                                : msg.confirmationStatus === 'cancelled'
-                                ? 'Action cancelled'
-                                : `Confirmation required: ${msg.actionConfirmation.actionType}`}
-                            </span>
-                          </div>
-                          {msg.confirmationStatus === 'pending' && (
-                            <motion.button
-                              type="button"
-                              whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                              transition={microTransition}
-                              onClick={() =>
-                                msg.actionConfirmation &&
-                                onOpenConfirmation(msg.id, msg.actionConfirmation)
-                              }
-                              className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl bg-zinc-950 dark:bg-white hover:bg-zinc-800 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-sm md:text-xs font-medium cursor-pointer whitespace-nowrap"
-                            >
-                              Review & Confirm
-                            </motion.button>
-                          )}
-                        </div>
-                      )}
-                    </article>
-                  )
-                )}
-
-                {activeConfig.SHOW_TYPING_INDICATOR && isLoading && !messages.some((m) => m.isStreaming) && (
-                  <div className="vex-msg-enter w-fit rounded-2xl bg-zinc-50 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/90 px-4 py-3 space-y-1.5" aria-live="polite" aria-label={`${assistantName} is thinking`}>
-                    <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
-                      <VexLogoMark size={18} />
-                      <span className="font-display font-semibold tracking-[0.04em] text-zinc-950 dark:text-white">{assistantName}</span>
-                      <span className="inline-flex items-center gap-1 ml-1" aria-hidden="true">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] vex-typing-dot" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] vex-typing-dot" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] vex-typing-dot" />
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                <div ref={threadEndRef} />
-              </div>
-            )}
-            </div>
+            <ChatMessageList
+              messages={messages}
+              assistantName={assistantName}
+              authToken={authToken}
+              currentUser={currentUser}
+              isKeyboardOpen={isKeyboardOpen}
+              isLoading={isLoading}
+              showTypingIndicator={Boolean(activeConfig.SHOW_TYPING_INDICATOR)}
+              effectiveMotion={effectiveMotion}
+              copiedPromptMsgId={copiedPromptMsgId}
+              onCopyPromptText={(messageId, content) => void handleCopyPromptText(messageId, content)}
+              onDownloadGeneratedImage={(imageUrl, prompt) =>
+                void handleDownloadGeneratedImage(imageUrl, prompt)
+              }
+              onRetryLastMessage={onRetryLastMessage}
+              onOpenContactForm={onOpenContactForm}
+              onOpenConfirmation={onOpenConfirmation}
+              threadEndRef={threadEndRef}
+            />
           </main>
 
           <AnimatePresence>
@@ -1861,7 +1565,7 @@ export function AssistantView({
                 exit={{ opacity: 0, y: 6 }}
                 onClick={scrollToLatestMessage}
                 aria-label="Scroll to latest message"
-                className="absolute bottom-3 right-4 sm:right-6 z-20 min-h-[38px] px-3 rounded-xl border border-[#22C55E]/40 bg-[#111113]/95 text-[#4ADE80] shadow-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#161619]"
+                className="absolute bottom-3 right-4 sm:right-6 z-20 min-h-[38px] px-3 rounded-xl border border-[#D97757]/40 bg-[#1B1B19]/95 text-[#D97757] shadow-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#20201E]"
               >
                 <ChevronDown className="w-4 h-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Latest</span>
@@ -1870,9 +1574,23 @@ export function AssistantView({
           </AnimatePresence>
         </div>
 
-        {/* Pinned Bottom Rounded Composer */}
-        <footer className="chat-composer-sticky shrink-0 safe-bottom-home pt-2 bg-white dark:bg-[#09090B]">
-          <div className="app-container min-w-0 relative">
+        {/* Pinned Claude-Style Pill Composer */}
+        <motion.footer
+          initial={effectiveMotion === 'off' ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={
+            effectiveMotion === 'off'
+              ? INSTANT_TRANSITION
+              : { duration: 0.38, delay: 0.08, ease: [0.22, 1, 0.36, 1] }
+          }
+          style={{ willChange: 'transform, opacity' }}
+          className={`shrink-0 px-3 sm:px-4 pt-2 bg-[#161615] transition-[padding] duration-200 ease-out ${
+            isKeyboardOpen
+              ? 'pb-2'
+              : 'pb-[max(10px,env(safe-area-inset-bottom,0px))]'
+          }`}
+        >
+          <div className="max-w-3xl mx-auto w-full min-w-0 relative">
             {/* Light Feedback Prompt (3+ user msgs & ~2 min quiet, max 1 per session) */}
             <AnimatePresence>
               {feedbackOpen && (
@@ -1883,7 +1601,7 @@ export function AssistantView({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 4 }}
                   transition={microTransition}
-                  className="mb-2.5 rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] p-4 sm:px-3.5 sm:py-2.5 space-y-2.5 sm:space-y-2"
+                  className="mb-2.5 rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1B1B19] p-4 sm:px-3.5 sm:py-2.5 space-y-2.5 sm:space-y-2"
                 >
                   {feedbackThanks ? (
                     <p className="text-sm sm:text-xs font-medium text-zinc-950 dark:text-white">
@@ -1892,7 +1610,7 @@ export function AssistantView({
                   ) : feedbackDownStep ? (
                     <div className="space-y-2.5 sm:space-y-2">
                       <div className="flex items-center justify-between gap-3 sm:gap-2">
-                        <p className="text-sm sm:text-xs font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                        <p className="text-sm sm:text-xs font-medium text-[#141413] dark:text-[#FAFAFA]">
                           Sorry about that. What could we do better?
                         </p>
                         <button
@@ -1911,7 +1629,7 @@ export function AssistantView({
                           value={feedbackComment}
                           onChange={(e) => setFeedbackComment(e.target.value)}
                           placeholder="Optional note (up to 300 chars)"
-                          className="flex-1 min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] text-base md:text-xs text-[#09090B] dark:text-[#FAFAFA]"
+                          className="flex-1 min-h-[48px] md:min-h-[36px] px-4 md:px-3 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141413] text-base md:text-xs text-[#141413] dark:text-[#FAFAFA]"
                         />
                         <button
                           type="button"
@@ -1934,7 +1652,7 @@ export function AssistantView({
                           disabled={feedbackSubmitting}
                           onClick={() => void submitFeedback('up')}
                           aria-label="Thumbs up"
-                          className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-xl sm:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] hover:bg-[#E4E4E7] text-base sm:text-sm cursor-pointer"
+                          className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-xl sm:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141413] hover:bg-[#E4E4E7] text-base sm:text-sm cursor-pointer"
                         >
                           👍
                         </button>
@@ -1943,7 +1661,7 @@ export function AssistantView({
                           disabled={feedbackSubmitting}
                           onClick={() => void submitFeedback('neutral')}
                           aria-label="Neutral"
-                          className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-xl sm:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] hover:bg-[#E4E4E7] text-base sm:text-sm cursor-pointer"
+                          className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-xl sm:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141413] hover:bg-[#E4E4E7] text-base sm:text-sm cursor-pointer"
                         >
                           😐
                         </button>
@@ -1952,7 +1670,7 @@ export function AssistantView({
                           disabled={feedbackSubmitting}
                           onClick={() => setFeedbackDownStep(true)}
                           aria-label="Thumbs down"
-                          className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-xl sm:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] hover:bg-[#E4E4E7] text-base sm:text-sm cursor-pointer"
+                          className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-xl sm:rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141413] hover:bg-[#E4E4E7] text-base sm:text-sm cursor-pointer"
                         >
                           👎
                         </button>
@@ -1975,7 +1693,7 @@ export function AssistantView({
             {isChatLocked && (
               <div
                 role="status"
-                className="mb-2.5 rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] p-3.5 space-y-1.5 text-sm sm:text-xs text-[#09090B] dark:text-[#FAFAFA]"
+                className="mb-2.5 rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1B1B19] p-3.5 space-y-1.5 text-sm sm:text-xs text-[#141413] dark:text-[#FAFAFA]"
               >
                 <div className="flex items-center gap-2 font-semibold">
                   <Lock className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
@@ -1985,14 +1703,14 @@ export function AssistantView({
                 </div>
                 <p className="text-[#52525B] dark:text-[#A1A1AA]">
                   Pre-orders &amp; staff help: Call{' '}
-                  <span className="font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                  <span className="font-medium text-[#141413] dark:text-[#FAFAFA]">
                     {activeConfig.MAIN_PHONE}
                   </span>
                   {activeConfig.ORDER_EMAIL ? (
                     <>
                       {' '}
                       or email{' '}
-                      <span className="font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                      <span className="font-medium text-[#141413] dark:text-[#FAFAFA]">
                         {activeConfig.ORDER_EMAIL}
                       </span>
                     </>
@@ -2023,11 +1741,11 @@ export function AssistantView({
                       : { opacity: 0 }
                   }
                   transition={navTransition}
-                  className="mb-2.5 rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] p-3.5 space-y-2.5"
+                  className="mb-2.5 rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1B1B19] p-3.5 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                      <p className="text-xs font-semibold text-[#141413] dark:text-[#FAFAFA]">
                         Support VEX AI
                       </p>
                       <p className="text-xs text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
@@ -2038,28 +1756,28 @@ export function AssistantView({
                       type="button"
                       onClick={handleDismissTipCard}
                       aria-label="Close support card"
-                      className="min-h-[48px] min-w-[48px] md:min-h-[32px] md:min-w-[32px] rounded-lg flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] cursor-pointer shrink-0"
+                      className="min-h-[48px] min-w-[48px] md:min-h-[32px] md:min-w-[32px] rounded-lg flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer shrink-0"
                     >
                       <X className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
                     </button>
                   </div>
 
                   {activeConfig.TIP_NUMBER && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-2 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#09090B] px-4 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-2 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#141413] px-4 py-2">
                       <div className="text-sm md:text-xs">
                         <span className="text-[#52525B] dark:text-[#A1A1AA]">GCash: </span>
-                        <span className="font-mono font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                        <span className="font-mono font-medium text-[#141413] dark:text-[#FAFAFA]">
                           {activeConfig.TIP_NUMBER}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleCopyTipNumber()}
-                        className="min-h-[48px] md:min-h-[32px] px-4 md:px-2.5 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#111113] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-sm md:text-xs font-medium text-[#09090B] dark:text-[#FAFAFA] inline-flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[48px] md:min-h-[32px] px-4 md:px-2.5 rounded-lg border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#1B1B19] hover:bg-[#E4E4E7] dark:hover:bg-[#18181B] text-sm md:text-xs font-medium text-[#141413] dark:text-[#FAFAFA] inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         {tipCopied ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-[#166A35] dark:text-[#72C792]" aria-hidden="true" />
+                            <Check className="w-3.5 h-3.5 text-[#D97757]" aria-hidden="true" />
                             <span>Copied!</span>
                           </>
                         ) : (
@@ -2090,10 +1808,10 @@ export function AssistantView({
               <div
                 role="region"
                 aria-label="Email verification required"
-                className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#111113] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#1B1B19] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="space-y-0.5 min-w-0">
-                  <p className="text-base md:text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                  <p className="text-base md:text-sm font-semibold text-[#141413] dark:text-[#FAFAFA]">
                     Verify your Gmail address to chat.
                   </p>
                   <p className="text-sm md:text-xs leading-[1.45] text-[#52525B] dark:text-[#A1A1AA]">
@@ -2113,7 +1831,7 @@ export function AssistantView({
             ) : isOutOfTokens && tokenBalance ? (
               <div
                 role="alert"
-                className="rounded-2xl border border-[#962B27]/35 bg-white dark:bg-[#111113] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="rounded-2xl border border-[#962B27]/35 bg-white dark:bg-[#1B1B19] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="space-y-0.5 min-w-0">
                   <p className="text-base md:text-sm font-semibold text-[#962B27] dark:text-[#F2B8B5]">
@@ -2121,7 +1839,7 @@ export function AssistantView({
                   </p>
                   <p className="text-sm md:text-xs leading-[1.45] text-[#52525B] dark:text-[#A1A1AA]">
                     More base tokens become available on{' '}
-                    <span className="font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                    <span className="font-medium text-[#141413] dark:text-[#FAFAFA]">
                       {formatShortDate(tokenBalance.nextAllowanceAt)}
                     </span>
                     .
@@ -2133,182 +1851,47 @@ export function AssistantView({
                 <button
                   type="button"
                   onClick={() => onNavigate('settings')}
-                  className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#18181B] hover:bg-[#F1EEE5] dark:hover:bg-[#27272A] text-sm md:text-xs font-semibold text-[#09090B] dark:text-[#FAFAFA] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#18181B] hover:bg-[#F1EEE5] dark:hover:bg-[#27272A] text-sm md:text-xs font-semibold text-[#141413] dark:text-[#FAFAFA] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   View balance
                 </button>
               </div>
             ) : (
-              <form
-                onSubmit={handleSubmit}
-                className="rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#111113] px-3 py-2.5 sm:p-2.5 flex flex-col gap-2"
-              >
-
-                {photoUploadError && (
-                  <p role="alert" className="px-2 text-sm sm:text-xs text-[#962B27] dark:text-[#F2B8B5]">
-                    {photoUploadError}
-                  </p>
-                )}
-
-                {pendingPhotos.length > 0 && (
-                  <div className="px-2 pt-1 flex flex-wrap items-center gap-3 sm:gap-2">
-                    {pendingPhotos.map((photo) => (
-                      <div key={photo.id} className="relative group">
-                        <PrivatePhotoImg
-                          url={photo.url}
-                          alt={photo.name || 'Attached photo'}
-                          authToken={authToken}
-                          className="w-16 h-16 object-cover rounded-xl border border-[#E4E4E7] dark:border-[#27272A]"
-                        />
-                        {onRemovePendingPhoto && (
-                          <button
-                            type="button"
-                            onClick={() => onRemovePendingPhoto(photo.id)}
-                            aria-label={`Remove photo ${photo.name || ''}`}
-                            className="absolute -top-1.5 -right-1.5 w-6 h-6 sm:w-5 sm:h-5 rounded-full bg-[#09090B] text-white flex items-center justify-center shadow cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" aria-hidden="true" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <label htmlFor="chat-composer" className="sr-only">
-                  Message VEX AI
-                </label>
-                <textarea
-                  ref={textareaRef}
-                  id="chat-composer"
-                  rows={1}
-                  disabled={isChatLocked}
-                  value={draft}
-                  onChange={(e) => onDraftChange(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder={
-                    isChatLocked
-                      ? 'Chat is currently unavailable. Please try again later.'
-                      : 'Message VEX AI...'
-                  }
-                  className="w-full min-h-[48px] md:min-h-[44px] resize-none bg-transparent px-1 sm:px-2 pt-2 pb-1 text-base leading-[1.5] text-zinc-950 dark:text-white placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none disabled:opacity-50"
-                />
-
-                <div className="flex items-center justify-between gap-2 min-w-0">
-                  <div className="flex items-center gap-1 min-w-0">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".txt,.md,.csv,.json"
-                      onChange={handleAttachTextFile}
-                      className="hidden"
-                    />
-                    <motion.button
-                      type="button"
-                      disabled={isChatLocked}
-                      whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                      transition={microTransition}
-                      onClick={() => fileInputRef.current?.click()}
-                      aria-label="Attach file"
-                      title="Attach file"
-                      className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
-                    >
-                      <Paperclip className="w-[18px] h-[18px]" aria-hidden="true" />
-                    </motion.button>
-
-                    {activeConfig.PHOTO_UPLOAD_ENABLED !== false && onUploadPhotos && (
-                      <>
-                        <input
-                          ref={photoInputRef}
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          multiple
-                          onChange={(e) => {
-                            if (e.target.files && e.target.files.length > 0) {
-                              onUploadPhotos(e.target.files);
-                            }
-                            e.target.value = '';
-                          }}
-                          className="hidden"
-                        />
-                        <motion.button
-                          type="button"
-                          disabled={
-                            isChatLocked ||
-                            isUploadingPhoto ||
-                            pendingPhotos.length >= (activeConfig.MAX_PHOTOS_PER_MESSAGE ?? 3)
-                          }
-                          whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                          transition={microTransition}
-                          onClick={() => photoInputRef.current?.click()}
-                          aria-label="Attach image from gallery"
-                          title="Gallery (JPG, PNG, WebP)"
-                          className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
-                        >
-                          <ImageIcon className="w-[18px] h-[18px]" aria-hidden="true" />
-                        </motion.button>
-                      </>
-                    )}
-
-                    <VexModelDropdown
-                      state={vexModelsState}
-                      activeModelId={activeVexModelId}
-                      onSelectModel={(id) => onSelectVexModel?.(id)}
-                      onRequestProUpgrade={() => setProUpgradeModalOpen(true)}
-                      disabled={isChatLocked}
-                      onOpenDetails={() => setVexModelModalOpen(true)}
-                      isAdmin={Boolean(vexModelsState?.isAdmin)}
-                      onOpenAdmin={() => setVexAdminModalOpen(true)}
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="hidden md:inline-block text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
-                      {!activeVexModelConfig.enabled
-                        ? 'Unavailable'
-                        : activeVexProLocked
-                        ? 'Pro required'
-                        : activeVexEstimate.extraComplexBps > 0
-                        ? `Est. ${formatQuotaPct(activeVexEstimate.costBps)} (+${formatQuotaPct(activeVexEstimate.extraComplexBps)})`
-                        : `Est. ${formatQuotaPct(activeVexEstimate.costBps)}`}
-                    </span>
-
-                  {isLoading && onStopGeneration ? (
-                    <motion.button
-                      type="button"
-                      onClick={onStopGeneration}
-                      aria-label="Stop response"
-                      whileTap={isFullMotion ? { scale: PRESS_SCALE } : undefined}
-                      transition={microTransition}
-                      className="min-h-[48px] min-w-[48px] md:min-h-[44px] md:min-w-[44px] px-4 rounded-xl bg-zinc-900 dark:bg-zinc-800 border border-zinc-700 text-white hover:bg-zinc-800 dark:hover:bg-zinc-700 text-base md:text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                    >
-                      <Square className="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true" />
-                      <span>Stop</span>
-                    </motion.button>
-                  ) : (
-                    <motion.button
-                      type="submit"
-                      disabled={(!draft.trim() && pendingPhotos.length === 0) || isLoading || isUploadingPhoto || isChatLocked}
-                      aria-label="Send message"
-                      whileTap={
-                        (!draft.trim() && pendingPhotos.length === 0) || isLoading || isUploadingPhoto || isChatLocked || !isFullMotion
-                          ? undefined
-                          : { scale: PRESS_SCALE }
-                      }
-                      transition={microTransition}
-                      className="min-h-[48px] min-w-[48px] md:min-h-[44px] md:min-w-[44px] px-4 rounded-xl bg-[var(--accent-bg)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] disabled:bg-[#E4E4E7] disabled:text-[#52525B] dark:disabled:bg-[#27272A] dark:disabled:text-[#A1A1AA] disabled:opacity-100 text-base md:text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-bg)]"
-                    >
-                      <span>{isUploadingPhoto ? 'Uploading…' : 'Send'}</span>
-                      <ArrowUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    </motion.button>
-                  )}
-                  </div>
-                </div>
-              </form>
+              <ChatComposer
+                ref={composerRef}
+                initialDraft={initialDraft}
+                draftCommand={draftCommand}
+                onDraftMirror={onDraftMirror}
+                isChatLocked={isChatLocked}
+                isComposerGated={isComposerGated}
+                isLoading={isLoading}
+                isKeyboardOpen={isKeyboardOpen}
+                effectiveMotion={effectiveMotion}
+                activeVexModelId={activeVexModelId}
+                activeVexEffort={activeVexEffort}
+                vexModelsState={vexModelsState}
+                historyCount={messages.length}
+                authToken={authToken}
+                pendingPhotos={pendingPhotos}
+                isUploadingPhoto={isUploadingPhoto}
+                photoUploadError={photoUploadError}
+                photoUploadEnabled={activeConfig.PHOTO_UPLOAD_ENABLED !== false}
+                maxPhotosPerMessage={activeConfig.MAX_PHOTOS_PER_MESSAGE ?? 3}
+                onSendMessage={onSendMessage}
+                onStopGeneration={onStopGeneration}
+                onUploadPhotos={onUploadPhotos}
+                onRemovePendingPhoto={onRemovePendingPhoto}
+                onSelectVexModel={onSelectVexModel}
+                onOpenVexModelModal={() => openVexModelSheet('models')}
+                onOpenVexEffortModal={() => openVexModelSheet('effort')}
+                onOpenVexAdminModal={() => setVexAdminModalOpen(true)}
+                onOpenProUpgradeModal={() => setProUpgradeModalOpen(true)}
+                onOpenVoiceModeWithStopDictation={handleOpenVoiceMode}
+              />
             )}
 
           </div>
-        </footer>
+        </motion.footer>
       </div>
 
       {/* Static Location & Contact Card */}
@@ -2327,11 +1910,11 @@ export function AssistantView({
               exit={{ opacity: 0, scale: 0.96, y: 6 }}
               transition={microTransition}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-none md:max-w-sm max-h-[85dvh] overflow-y-auto touch-scroll rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#111113] p-5 space-y-4 shadow-lg"
+              className="w-full max-w-none md:max-w-sm max-h-[85dvh] overflow-y-auto touch-scroll rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#1B1B19] p-5 space-y-4 shadow-lg"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <h2 className="font-display text-base font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                  <h2 className="font-display text-base font-semibold text-[#141413] dark:text-[#FAFAFA]">
                     {bakeryName}
                   </h2>
                   <p className="text-sm md:text-xs font-medium text-[#52525B] dark:text-[#A1A1AA]">
@@ -2342,13 +1925,13 @@ export function AssistantView({
                   type="button"
                   onClick={() => setHoursCardOpen(false)}
                   aria-label="Close store location and contact"
-                  className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-lg flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] cursor-pointer"
+                  className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-lg flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="space-y-2.5 text-base md:text-sm text-[#09090B] dark:text-[#FAFAFA]">
+              <div className="space-y-2.5 text-base md:text-sm text-[#141413] dark:text-[#FAFAFA]">
                 {activeConfig.ADDRESS?.trim() && (
                   <div className="flex items-start gap-2.5">
                     <MapPin className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" aria-hidden="true" />
@@ -2398,11 +1981,11 @@ export function AssistantView({
               exit={{ opacity: 0, scale: 0.96, y: 6 }}
               transition={microTransition}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-none md:max-w-md max-h-[85dvh] overflow-y-auto touch-scroll rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#111113] p-4 sm:p-5 space-y-4 shadow-lg overflow-x-clip"
+              className="w-full max-w-none md:max-w-md max-h-[85dvh] overflow-y-auto touch-scroll rounded-2xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#1B1B19] p-4 sm:p-5 space-y-4 shadow-lg overflow-x-clip"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="font-display text-lg sm:text-base font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                  <h2 className="font-display text-lg sm:text-base font-semibold text-[#141413] dark:text-[#FAFAFA]">
                     {assistantName} models
                   </h2>
                   <p className="text-sm md:text-xs text-[#52525B] dark:text-[#A1A1AA]">
@@ -2413,7 +1996,7 @@ export function AssistantView({
                   type="button"
                   onClick={() => setModelPickerOpen(false)}
                   aria-label="Close model picker"
-                  className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-lg flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA] cursor-pointer shrink-0"
+                  className="min-h-[48px] min-w-[48px] md:min-h-[34px] md:min-w-[34px] rounded-lg flex items-center justify-center text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA] cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -2422,7 +2005,7 @@ export function AssistantView({
               {onSelectAiProvider && (
                 <div className="space-y-2 pb-2 border-b border-zinc-200 dark:border-zinc-800">
                   <div className="text-xs font-semibold uppercase tracking-[0.06em] text-zinc-500 dark:text-zinc-400">
-                    VEX Engine Speed
+                    VEX Engine
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {AI_PROVIDERS.filter((p) => p.id !== 'vex-pro').map((p) => {
@@ -2438,14 +2021,14 @@ export function AssistantView({
                           }}
                           className={`min-h-[48px] px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
                             active
-                              ? 'border-[#22C55E] bg-[#22C55E]/10 text-zinc-950 dark:text-white'
+                              ? 'border-[#D97757] bg-[#D97757]/10 text-zinc-950 dark:text-white'
                               : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#18181B] text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                           }`}
                         >
                           <div className="text-sm font-semibold">{p.shortLabel}</div>
                           <div
                             className={`text-[11px] font-mono truncate ${
-                              active ? 'text-[#16A34A] dark:text-[#4ADE80]' : 'text-zinc-500 dark:text-zinc-400'
+                              active ? 'text-[#C86A4B] dark:text-[#D97757]' : 'text-zinc-500 dark:text-zinc-400'
                             }`}
                           >
                             {p.badge}
@@ -2477,13 +2060,16 @@ export function AssistantView({
         )}
       </AnimatePresence>
 
-      {/* Three selectable VEX AI Models Modal (FLASH / INTELLIGENCE / TURBO) */}
+      {/* Three selectable VEX AI Models + Effort Bottom Sheet */}
       <VexModelSelectorModal
         open={vexModelModalOpen}
+        initialView={vexSheetInitialView}
         onClose={() => setVexModelModalOpen(false)}
         state={vexModelsState}
         activeModelId={activeVexModelId}
+        activeEffort={activeVexEffort}
         onSelectModel={(nextId) => onSelectVexModel?.(nextId)}
+        onSelectEffort={(nextEffort) => onSelectVexEffort?.(nextEffort)}
         onRequestProUpgrade={() => setProUpgradeModalOpen(true)}
         isAdmin={Boolean(vexModelsState?.isAdmin)}
         onOpenAdmin={() => setVexAdminModalOpen(true)}
@@ -2513,6 +2099,92 @@ export function AssistantView({
         onClose={() => setStaffSettingsOpen(false)}
         onConfigUpdated={onConfigUpdated}
       />
-    </div>
+
+      {/* Voice Mode Overlay */}
+      <AnimatePresence>
+        {voiceModeOpen && (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="VEX Voice Mode"
+            initial={effectiveMotion === 'off' ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={effectiveMotion === 'off' ? undefined : { opacity: 0 }}
+            className="fixed inset-0 z-50 bg-[#141413]/95 backdrop-blur-md flex flex-col items-center justify-between p-6 safe-top safe-bottom"
+          >
+            <div className="w-full max-w-md flex items-center justify-between">
+              <span className="text-sm font-semibold text-[#F5F4F0]">VEX Voice</span>
+              <button
+                type="button"
+                onClick={closeVoiceMode}
+                aria-label="Close voice mode"
+                className="w-10 h-10 rounded-full bg-[#30302E] hover:bg-[#3A3936] text-[#F5F4F0] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex flex-col items-center gap-6 text-center max-w-sm">
+              <motion.button
+                type="button"
+                onClick={() => {
+                  if (voiceModeState === 'listening') {
+                    stopVoiceModeListening();
+                  } else {
+                    startVoiceModeListening();
+                  }
+                }}
+                animate={
+                  voiceModeState === 'listening' || voiceModeState === 'speaking'
+                    ? { scale: [1, 1.06, 1] }
+                    : { scale: 1 }
+                }
+                transition={{
+                  repeat:
+                    voiceModeState === 'listening' || voiceModeState === 'speaking' ? Infinity : 0,
+                  duration: 1.6,
+                  ease: 'easeInOut',
+                }}
+                aria-label={voiceModeState === 'listening' ? 'Stop listening' : 'Speak to VEX'}
+                className={`w-28 h-28 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                  voiceModeState === 'listening'
+                    ? 'bg-[#D97757] text-[#141413]'
+                    : voiceModeState === 'speaking'
+                    ? 'bg-[#F5F4F0] text-[#141413]'
+                    : 'bg-[#20201E] border border-[#3A3936] text-[#F5F4F0] hover:bg-[#2B2B28]'
+                }`}
+              >
+                <AudioLines className="w-10 h-10" aria-hidden="true" />
+              </motion.button>
+
+              <div className="space-y-2">
+                <p className="text-base font-medium text-[#F5F4F0]">{voiceStatusText}</p>
+                {voiceTranscript && (
+                  <p className="text-sm text-[#A5A49F] leading-relaxed">“{voiceTranscript}”</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={startVoiceModeListening}
+                className="min-h-[44px] px-5 rounded-full bg-[#30302E] hover:bg-[#3A3936] text-sm font-medium text-[#F5F4F0] inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Mic className="w-4 h-4" aria-hidden="true" />
+                <span>Speak again</span>
+              </button>
+              <button
+                type="button"
+                onClick={closeVoiceMode}
+                className="min-h-[44px] px-5 rounded-full bg-[#F5F4F0] hover:bg-[#E5E4DF] text-sm font-medium text-[#141413] cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
   );
 }

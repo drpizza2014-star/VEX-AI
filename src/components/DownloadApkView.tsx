@@ -116,11 +116,11 @@ export function DownloadApkView() {
   }, []);
 
   return (
-    <main className="app-container pt-4 pb-28 md:pb-14 space-y-6">
+    <main className="app-container pt-4 pb-10 md:pb-14 space-y-6">
       {isInstalled && (
-        <section className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#166A35]/30 p-4 flex flex-wrap items-center justify-between gap-3">
+        <section className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#20201E] border border-[#D97757]/30 p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#166A35] dark:text-[#72C792]">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#C86A4B] dark:text-[#D97757]">
               <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>App mode detected</span>
             </div>
@@ -274,7 +274,7 @@ export function DownloadApkView() {
           <div
             role="status"
             aria-live="polite"
-            className="rounded-xl border border-[#166A35]/30 bg-[#166A35]/10 px-4 py-3 flex items-start gap-2.5 text-base md:text-sm text-[#166A35] dark:text-[#72C792]"
+            className="rounded-xl border border-[#D97757]/30 bg-[#D97757]/10 px-4 py-3 flex items-start gap-2.5 text-base md:text-sm text-[#C86A4B] dark:text-[#D97757]"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <p className="leading-snug">

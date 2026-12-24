@@ -3,6 +3,80 @@ export type VexModelProvider = 'gemini' | 'openai';
 export type VexModelPlanRequirement = 'free' | 'pro';
 export type VexTaskComplexity = 'standard' | 'complex';
 export type VexThinkingTier = 'minimal' | 'low' | 'medium' | 'high';
+export type VexEffortLevel = 'low' | 'medium' | 'high';
+export type VexEffortMultiplier = 2 | 4 | 6;
+
+export const DEFAULT_VEX_EFFORT: VexEffortLevel = 'medium';
+export const VEX_EFFORT_LEVELS: VexEffortLevel[] = ['low', 'medium', 'high'];
+
+export interface VexEffortConfig {
+  id: VexEffortLevel;
+  label: string;
+  multiplier: VexEffortMultiplier;
+  multiplierLabel: string;
+  recommended: boolean;
+  summary: string;
+  highlights: string[];
+}
+
+export const VEX_EFFORT_CONFIGS: Record<VexEffortLevel, VexEffortConfig> = {
+  low: {
+    id: 'low',
+    label: 'Low',
+    multiplier: 2,
+    multiplierLabel: '2x',
+    recommended: false,
+    summary: 'Prioritize speed with shorter, direct responses and basic reasoning.',
+    highlights: [
+      '2x quota consumption',
+      'Prioritize speed',
+      'Shorter, direct responses',
+      'Basic reasoning',
+    ],
+  },
+  medium: {
+    id: 'medium',
+    label: 'Medium',
+    multiplier: 4,
+    multiplierLabel: '4x',
+    recommended: true,
+    summary: 'Balanced speed and intelligence with better reasoning and understanding.',
+    highlights: [
+      '4x quota consumption',
+      'Balanced speed and intelligence',
+      'Better reasoning and understanding',
+      'Default selection for all users',
+    ],
+  },
+  high: {
+    id: 'high',
+    label: 'High',
+    multiplier: 6,
+    multiplierLabel: '6x',
+    recommended: false,
+    summary: 'Advanced reasoning for complex instructions, higher accuracy, and messy prompts.',
+    highlights: [
+      '6x quota consumption',
+      'Advanced reasoning',
+      'Better handling of complicated instructions',
+      'More accurate responses',
+      'Understands typos, grammar issues, and rough prompts',
+    ],
+  },
+};
+
+export function isValidVexEffort(value: unknown): value is VexEffortLevel {
+  return value === 'low' || value === 'medium' || value === 'high';
+}
+
+export function normalizeVexEffort(value: unknown): VexEffortLevel {
+  if (isValidVexEffort(value)) return value;
+  return DEFAULT_VEX_EFFORT;
+}
+
+export function getEffortQuotaMultiplier(effort: VexEffortLevel): VexEffortMultiplier {
+  return VEX_EFFORT_CONFIGS[normalizeVexEffort(effort)].multiplier;
+}
 
 export interface VexModelConfig {
   id: VexModelId;
@@ -25,9 +99,9 @@ export interface VexModelConfig {
   systemInstruction: string;
   /** Starting/maximum quota in basis points (10000 = 100%) */
   defaultQuotaBps: number;
-  /** Standard request cost in basis points (100 = 1%, 150 = 1.5%) */
+  /** Standard request cost in basis points (100 = 1%, 150 = 1.5%) at Medium (4x) baseline */
   standardCostBps: number;
-  /** Total complex request cost in basis points (standard + complex extra) */
+  /** Total complex request cost in basis points (standard + complex extra) at Medium (4x) baseline */
   complexCostBps: number;
 }
 
@@ -48,6 +122,8 @@ export interface VexModelBalance {
 
 export interface VexQuotaEstimate {
   complexity: VexTaskComplexity;
+  effort: VexEffortLevel;
+  effortMultiplier: VexEffortMultiplier;
   baseCostBps: number;
   baseCostPct: number;
   extraComplexBps: number;
@@ -61,6 +137,8 @@ export interface VexQuotaLedgerEntry {
   requestId: string;
   modelId: VexModelId;
   complexity: VexTaskComplexity;
+  effort?: VexEffortLevel;
+  effortMultiplier?: VexEffortMultiplier;
   costBps: number;
   costPct: number;
   balanceAfterBps: number;
@@ -78,13 +156,14 @@ export interface VexModelsPublicState {
   providerAvailability: Record<VexModelProvider, boolean>;
   userPlan: 'free' | 'budget' | 'pro';
   hasProAccess: boolean;
+  selectedEffort: VexEffortLevel;
   history: VexQuotaLedgerEntry[];
   isAdmin?: boolean;
   updatedAt: string;
 }
 
 export const VEX_MODEL_IDS: VexModelId[] = ['vex-flash', 'vex-intelligence', 'vex-turbo'];
-export const VEX_MODELS_SCHEMA_VERSION = 2;
+export const VEX_MODELS_SCHEMA_VERSION = 3;
 
 export const BPS_PER_PERCENT = 100;
 export const DEFAULT_STARTING_QUOTA_BPS = 10_000; // 100%
@@ -160,8 +239,8 @@ export const DEFAULT_VEX_MODEL_CONFIGS: Record<VexModelId, VexModelConfig> = {
     systemInstruction:
       'You are VEX Flash. Give clear, accurate, well-structured answers suited for everyday questions and practical coding tasks. Stay direct without unnecessary filler, and never omit important working details.',
     defaultQuotaBps: 10_000, // 100%
-    standardCostBps: 100, // 1%
-    complexCostBps: 150, // 1.5% (+0.5% complex)
+    standardCostBps: 100, // 1% at Medium (4x)
+    complexCostBps: 150, // 1.5% (+0.5% complex) at Medium (4x)
   },
   'vex-intelligence': {
     id: 'vex-intelligence',
@@ -174,16 +253,16 @@ export const DEFAULT_VEX_MODEL_CONFIGS: Record<VexModelId, VexModelConfig> = {
     statusMessage: '',
     requiredPlan: 'free',
     separateProQuota: false,
-    provider: 'gemini',
-    providerModelId: 'gemini-helium',
+    provider: 'openai',
+    providerModelId: 'gpt-4o',
     thinkingLevel: 'high',
     maxOutputTokens: 4096,
     contextHistoryLimit: 24,
     systemInstruction:
       'You are VEX Intelligence. Apply thorough multi-step reasoning: inspect constraints and earlier conversation context carefully, check edge cases and failure modes, explain trade-offs concisely, verify logic before presenting solutions, and deliver complete, production-ready code for complex projects.',
     defaultQuotaBps: 10_000, // 100%
-    standardCostBps: 150, // 1.5%
-    complexCostBps: 300, // 3% (+1.5% complex)
+    standardCostBps: 150, // 1.5% at Medium (4x)
+    complexCostBps: 300, // 3% (+1.5% complex) at Medium (4x)
   },
   'vex-turbo': {
     id: 'vex-turbo',
@@ -204,8 +283,8 @@ export const DEFAULT_VEX_MODEL_CONFIGS: Record<VexModelId, VexModelConfig> = {
     systemInstruction:
       'You are VEX Turbo (Pro). Deliver immediate, direct, scaffold-first responses and runnable project generation with minimal preamble while keeping code complete and clean.',
     defaultQuotaBps: 10_000, // 100% separate Pro quota pool
-    standardCostBps: 100, // 1%
-    complexCostBps: 200, // 2% (+1% complex)
+    standardCostBps: 100, // 1% at Medium (4x)
+    complexCostBps: 200, // 2% (+1% complex) at Medium (4x)
   },
 };
 
@@ -248,22 +327,36 @@ export function classifyVexTaskComplexity(params: {
   return { complexity: 'standard', reason: 'Standard request' };
 }
 
+/**
+ * Scales quota cost strictly by Effort multiplier (Low=2x, Medium=4x, High=6x).
+ * Medium (4x) preserves the calibrated baseline (1x = baseUnit).
+ */
 export function estimateVexQuotaCost(
   config: Pick<VexModelConfig, 'standardCostBps' | 'complexCostBps'>,
-  complexity: VexTaskComplexity
+  complexity: VexTaskComplexity,
+  effortInput: VexEffortLevel = DEFAULT_VEX_EFFORT
 ): VexQuotaEstimate {
-  const baseCostBps = Math.max(0, Math.round(config.standardCostBps));
-  const complexTotalBps = Math.max(baseCostBps, Math.round(config.complexCostBps));
-  const extraComplexBps = complexity === 'complex' ? complexTotalBps - baseCostBps : 0;
-  const costBps = baseCostBps + extraComplexBps;
+  const effort = normalizeVexEffort(effortInput);
+  const effortMultiplier = getEffortQuotaMultiplier(effort);
+  const baseUnitBps = Math.max(1, Math.round(Math.max(0, config.standardCostBps) / 4));
+  const rawComplexBps = Math.max(Math.max(0, config.standardCostBps), Math.round(config.complexCostBps));
+  const complexUnitBps = Math.max(baseUnitBps, Math.round(rawComplexBps / 4));
+
+  const baseCostBps = baseUnitBps * effortMultiplier;
+  const totalCostBps =
+    complexity === 'complex' ? complexUnitBps * effortMultiplier : baseCostBps;
+  const extraComplexBps = Math.max(0, totalCostBps - baseCostBps);
+
   return {
     complexity,
+    effort,
+    effortMultiplier,
     baseCostBps,
     baseCostPct: bpsToPct(baseCostBps),
     extraComplexBps,
     extraComplexPct: bpsToPct(extraComplexBps),
-    costBps,
-    costPct: bpsToPct(costBps),
+    costBps: totalCostBps,
+    costPct: bpsToPct(totalCostBps),
   };
 }
 

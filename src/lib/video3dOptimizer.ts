@@ -20,8 +20,10 @@ export const VIDEO3D_STORAGE_KEYS = {
 const MAX_CACHE_ENTRIES = 20;
 const MAX_SAVED_PROJECTS = 20;
 
+const UTC_PLUS_8_MS = 8 * 60 * 60 * 1000;
+
 export function getUtcDateKey(date = new Date()): string {
-  return date.toISOString().slice(0, 10);
+  return new Date(date.getTime() + UTC_PLUS_8_MS).toISOString().slice(0, 10);
 }
 
 export function normalizeVideo3DPrompt(input: string): string {
@@ -136,25 +138,18 @@ export function canStartLocalRequest(params: {
   serverQuota?: Video3DQuotaInfo | null;
   today?: string;
 }): { allowed: boolean; reason?: string; code?: Video3DErrorCode } {
-  const current = normalizeDailyUsage(params.stats, params.today);
-  const safeLimit = Math.max(1, Math.min(500, Math.round(params.localDailyLimit || 25)));
-
-  if (params.serverQuota && params.serverQuota.remaining <= 0) {
-    return {
-      allowed: false,
-      code: 'QUOTA_EXHAUSTED',
-      reason: `Server daily quota reached (${params.serverQuota.dailyUsed}/${params.serverQuota.dailyQuota}). Fallback mode and local editing remain available.`,
-    };
+  if (params.serverQuota) {
+    if (params.serverQuota.isExhausted || params.serverQuota.tokensRemaining <= 0) {
+      return {
+        allowed: false,
+        code: 'QUOTA_EXHAUSTED',
+        reason: params.serverQuota.isProActive
+          ? `Pro 3D video generation quota reached (${params.serverQuota.tokensUsedToday.toLocaleString()} / ${params.serverQuota.dailyLimitTokens.toLocaleString()}). Resets at ${params.serverQuota.nextResetDisplay}.`
+          : `You've used all your free 3D video generation quota (0 / ${params.serverQuota.dailyLimitTokens.toLocaleString()}). Your quota resets at ${params.serverQuota.nextResetDisplay}.`,
+      };
+    }
+    return { allowed: true };
   }
-
-  if (current.dailyRequests >= safeLimit) {
-    return {
-      allowed: false,
-      code: 'QUOTA_EXHAUSTED',
-      reason: `Your daily limit of ${safeLimit} requests has been reached (${current.dailyRequests}/${safeLimit}). Local preview and editing still work with 0 API usage.`,
-    };
-  }
-
   return { allowed: true };
 }
 

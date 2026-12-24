@@ -57,9 +57,9 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   );
 
   return (
-    <div className="my-2.5 w-full max-w-full overflow-hidden rounded-xl border border-zinc-800 bg-[#09090B] text-zinc-100">
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-zinc-800 bg-[#111113]">
-        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#4ADE80] truncate">
+    <div className="my-2.5 w-full max-w-full overflow-hidden rounded-xl border border-zinc-800 bg-[#141413] text-zinc-100">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-zinc-800 bg-[#1B1B19]">
+        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#D97757] truncate">
           {displayLang}
         </span>
         <button
@@ -70,8 +70,8 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
         >
           {copied ? (
             <>
-              <Check className="w-3.5 h-3.5 text-[#4ADE80] shrink-0" aria-hidden="true" />
-              <span className="text-[#4ADE80]">Copied</span>
+              <Check className="w-3.5 h-3.5 text-[#D97757] shrink-0" aria-hidden="true" />
+              <span className="text-[#D97757]">Copied</span>
             </>
           ) : (
             <>
@@ -104,7 +104,7 @@ function renderLinks(text: string, keyPrefix: string): React.ReactNode {
         href={seg.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="underline underline-offset-2 text-[#16A34A] dark:text-[#4ADE80] decoration-[#22C55E]/50 hover:decoration-[#22C55E] break-all sm:break-words"
+        className="underline underline-offset-2 text-[#C86A4B] dark:text-[#D97757] decoration-[#D97757]/50 hover:decoration-[#D97757] break-all sm:break-words"
       >
         {seg.label}
       </a>
@@ -316,7 +316,7 @@ function renderMarkdownBlocks(blockText: string, keyPrefix: string): React.React
       elements.push(
         <blockquote
           key={`${keyPrefix}-bq-${i}`}
-          className="my-2 border-l-2 border-[#22C55E]/60 pl-3.5 text-zinc-700 dark:text-zinc-300 space-y-1"
+          className="my-2 border-l-2 border-[#D97757]/60 pl-3.5 text-zinc-700 dark:text-zinc-300 space-y-1"
         >
           {quoteLines.map((ql, qIdx) => (
             <p key={qIdx}>{renderInlineMarkdown(ql, `${keyPrefix}-bq-${i}-${qIdx}`)}</p>
@@ -434,48 +434,98 @@ function renderFormattedContent(content: string): React.ReactNode {
   return nodes;
 }
 
-export function MessageArrivalText({
+export const MessageArrivalText = React.memo(function MessageArrivalText({
   text,
   animateArrival,
   isStreaming = false,
   className = '',
 }: MessageArrivalTextProps) {
   const { effectiveMotion } = useSettings();
+  const shouldTypewrite =
+    animateArrival && !isStreaming && effectiveMotion === 'full' && text.length > 0 && text.length <= 2800;
+
+  const [revealedCount, setRevealedCount] = useState<number>(() =>
+    shouldTypewrite ? Math.min(text.length, 6) : text.length
+  );
+  const completedRef = React.useRef(!shouldTypewrite);
+
+  React.useEffect(() => {
+    if (!shouldTypewrite || completedRef.current) {
+      setRevealedCount(text.length);
+      return;
+    }
+
+    let rafId = 0;
+    let startTime = 0;
+    // Adaptive natural duration: crisp for short replies, smooth & brisk for long replies (~260ms–1150ms)
+    const durationMs = Math.min(1150, Math.max(260, text.length * 2.1));
+
+    const tick = (now: number) => {
+      if (!startTime) startTime = now;
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      // Smooth ease-out curve so text settles naturally without feeling robotic
+      const eased = 1 - Math.pow(1 - progress, 1.9);
+      const nextCount = Math.max(1, Math.round(eased * text.length));
+      setRevealedCount(nextCount);
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        completedRef.current = true;
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [shouldTypewrite, text]);
+
+  const visibleText =
+    shouldTypewrite && !completedRef.current && revealedCount < text.length
+      ? text.slice(0, revealedCount)
+      : text;
+  const showCursor = isStreaming || (shouldTypewrite && !completedRef.current && revealedCount < text.length);
+
+  const renderedContent = React.useMemo(
+    () => renderFormattedContent(visibleText),
+    [visibleText]
+  );
 
   const containerTransition =
     effectiveMotion === 'off'
       ? INSTANT_TRANSITION
       : effectiveMotion === 'reduce'
       ? REDUCED_MOTION_TRANSITION
-      : { duration: 0.22, ease: 'easeOut' as const };
+      : { duration: 0.24, ease: [0.22, 1, 0.36, 1] as const };
 
   return (
     <motion.div
-      initial={animateArrival && effectiveMotion !== 'off' ? { opacity: 0 } : false}
-      animate={{ opacity: 1 }}
+      initial={animateArrival && effectiveMotion !== 'off' ? { opacity: 0, y: 4 } : false}
+      animate={{ opacity: 1, y: 0 }}
       transition={containerTransition}
       className={`relative rounded-xl ${className}`}
     >
-      {/* Subtle monochrome arrival sheen that fades out cleanly */}
+      {/* Subtle neutral arrival sheen that fades out cleanly */}
       {animateArrival && effectiveMotion === 'full' && !isStreaming && (
         <motion.div
           aria-hidden="true"
-          initial={{ opacity: 0.35 }}
+          initial={{ opacity: 0.32 }}
           animate={{ opacity: 0 }}
           transition={{ duration: MESSAGE_GLOW_DURATION_S, ease: 'easeOut' }}
-          className="pointer-events-none absolute -inset-2 rounded-2xl bg-[radial-gradient(ellipse_at_top_left,rgba(24,24,27,0.08),transparent_70%)] dark:bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.08),transparent_70%)]"
+          className="pointer-events-none absolute -inset-2 rounded-2xl bg-[radial-gradient(ellipse_at_top_left,rgba(217,119,87,0.09),transparent_70%)]"
         />
       )}
 
       <div className="relative min-w-0 leading-[1.6]">
-        {renderFormattedContent(text)}
-        {isStreaming && (
+        {renderedContent}
+        {showCursor && (
           <span
             aria-hidden="true"
-            className="inline-block w-2 h-4 ml-1 align-middle rounded-xs bg-[#22C55E] animate-pulse"
+            className="inline-block w-[6px] h-[15px] ml-1 align-middle rounded-[2px] bg-[#D97757] animate-pulse"
           />
         )}
       </div>
     </motion.div>
   );
-}
+});

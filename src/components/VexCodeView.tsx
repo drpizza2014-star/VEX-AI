@@ -1026,7 +1026,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
   }, [activeOperation]);
 
   return (
-    <div className="flex-1 min-h-0 w-full flex flex-col bg-[#09090B] text-zinc-100 overflow-hidden">
+    <div className="flex-1 min-h-0 w-full flex flex-col bg-[#141413] text-zinc-100 overflow-hidden">
       {/* Hidden File & ZIP Inputs */}
       <input
         ref={fileInputRef}
@@ -1044,7 +1044,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
       />
 
       {/* Top IDE Action Bar */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-zinc-800 bg-[#111113]">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-zinc-800 bg-[#1B1B19]">
         <div className="flex items-center gap-2 min-w-0">
           <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-700 flex items-center justify-center shrink-0">
             <Code2 className="w-4 h-4 text-white" aria-hidden="true" />
@@ -1138,7 +1138,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
       )}
 
       {/* Mobile Pane Switcher */}
-      <div className="md:hidden shrink-0 flex border-b border-zinc-800 bg-[#09090B]">
+      <div className="md:hidden shrink-0 flex border-b border-zinc-800 bg-[#141413]">
         {(
           [
             { id: 'files', label: 'Files', icon: Folder },
@@ -1232,10 +1232,10 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
         <section
           className={`${
             mobilePane === 'editor' ? 'flex' : 'hidden'
-          } md:flex flex-1 min-w-0 flex-col bg-[#09090B] overflow-hidden`}
+          } md:flex flex-1 min-w-0 flex-col bg-[#141413] overflow-hidden`}
         >
           {/* Editor Toolbar */}
-          <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-zinc-800 bg-[#111113]">
+          <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-zinc-800 bg-[#1B1B19]">
             <div className="flex items-center gap-1 min-w-0">
               <button
                 type="button"
@@ -1337,7 +1337,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
                 <div
                   ref={gutterRef}
                   aria-hidden="true"
-                  className="w-11 shrink-0 py-3 pr-2 text-right select-none overflow-hidden bg-[#09090B] text-zinc-600 border-r border-zinc-900"
+                  className="w-11 shrink-0 py-3 pr-2 text-right select-none overflow-hidden bg-[#141413] text-zinc-600 border-r border-zinc-900"
                 >
                   {Array.from({ length: lineCount }, (_, idx) => (
                     <div key={idx}>{idx + 1}</div>
@@ -1357,7 +1357,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
                   autoCapitalize="off"
                   autoCorrect="off"
                   aria-label={`Code editor for ${activeFile.path}`}
-                  className="flex-1 min-w-0 h-full resize-none bg-[#09090B] text-zinc-100 p-3 font-mono text-xs sm:text-[13px] leading-6 focus:outline-none whitespace-pre overflow-auto"
+                  className="flex-1 min-w-0 h-full resize-none bg-[#141413] text-zinc-100 p-3 font-mono text-xs sm:text-[13px] leading-6 focus:outline-none whitespace-pre overflow-auto"
                 />
               </div>
             ) : (
@@ -1377,7 +1377,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
             /* DIFF PREVIEW & REVIEW SYSTEM */
             activeProposal ? (
               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                <div className="shrink-0 p-3 border-b border-zinc-800 bg-[#111113] flex flex-wrap items-center justify-between gap-2">
+                <div className="shrink-0 p-3 border-b border-zinc-800 bg-[#1B1B19] flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-white">
                       Review Changes before applying
@@ -1457,7 +1457,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
                 </div>
 
                 {activeOperation && (
-                  <div className="shrink-0 px-3 py-1.5 text-[11px] bg-[#09090B] border-b border-zinc-800 flex items-center justify-between gap-2">
+                  <div className="shrink-0 px-3 py-1.5 text-[11px] bg-[#141413] border-b border-zinc-800 flex items-center justify-between gap-2">
                     <span className="text-zinc-300">{activeOperation.reason}</span>
                     {activeDiff && (
                       <span className="font-mono tabular-nums shrink-0">
@@ -1469,7 +1469,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
                   </div>
                 )}
 
-                <div className="flex-1 min-h-0 overflow-auto font-mono text-xs leading-5 bg-[#09090B]">
+                <div className="flex-1 min-h-0 overflow-auto font-mono text-xs leading-5 bg-[#141413]">
                   {activeDiff && diffLayout === 'unified' ? (
                     <table className="w-full border-collapse">
                       <tbody>
@@ -1478,7 +1478,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
                             key={idx}
                             className={
                               line.type === 'added'
-                                ? 'bg-emerald-950/40 text-emerald-200'
+                                ? 'bg-[#D97757]/12 text-[#F5F4F0]'
                                 : line.type === 'removed'
                                 ? 'bg-red-950/40 text-red-200'
                                 : 'text-zinc-300'
@@ -1530,7 +1530,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
           )}
 
           {/* Status Bar */}
-          <div className="shrink-0 px-3 py-1 border-t border-zinc-800 bg-[#111113] flex items-center justify-between text-[11px] text-zinc-500">
+          <div className="shrink-0 px-3 py-1 border-t border-zinc-800 bg-[#1B1B19] flex items-center justify-between text-[11px] text-zinc-500">
             <span className="font-mono uppercase">{activeFile?.language ?? 'idle'}</span>
             <span>
               {activeFile ? `${lineCount} lines · ${activeFile.content.length} chars` : 'No file selected'}
@@ -1544,7 +1544,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
             mobilePane === 'chat' ? 'flex' : 'hidden'
           } md:flex flex-col w-full md:w-80 lg:w-96 shrink-0 border-l border-zinc-800 bg-[#0D0D10] overflow-hidden`}
         >
-          <div className="shrink-0 px-3 py-2 border-b border-zinc-800 bg-[#111113] flex items-center justify-between">
+          <div className="shrink-0 px-3 py-2 border-b border-zinc-800 bg-[#1B1B19] flex items-center justify-between">
             <span className="text-xs font-semibold text-white">VEX AI Assistant</span>
             <span className="text-[11px] text-zinc-500">Preview before apply</span>
           </div>
@@ -1613,7 +1613,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
               e.preventDefault();
               void handleSendAiPrompt();
             }}
-            className="shrink-0 p-2.5 border-t border-zinc-800 bg-[#111113] flex items-end gap-2"
+            className="shrink-0 p-2.5 border-t border-zinc-800 bg-[#1B1B19] flex items-end gap-2"
           >
             <textarea
               rows={2}
@@ -1664,7 +1664,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
         >
           <form
             onSubmit={handleSubmitNewItem}
-            className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-[#111113] p-5 space-y-4"
+            className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-[#1B1B19] p-5 space-y-4"
           >
             <h2 className="text-sm font-semibold text-white">
               {newItemDialog.mode === 'file'
@@ -1709,7 +1709,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-[#111113] p-5 space-y-3 max-h-[80dvh] flex flex-col">
+          <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-[#1B1B19] p-5 space-y-3 max-h-[80dvh] flex flex-col">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-white">Workspace Backups</h2>
               <button
@@ -1759,7 +1759,7 @@ export function VexCodeView({ authToken = null }: VexCodeViewProps) {
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-[#111113] p-5 space-y-4">
+          <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-[#1B1B19] p-5 space-y-4">
             <h2 className="text-sm font-semibold text-white">Confirm Action</h2>
             <p className="text-xs text-zinc-300 leading-relaxed">
               {confirmAction.type === 'delete-file'

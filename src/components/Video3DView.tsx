@@ -6,20 +6,25 @@ import {
   ChevronDown,
   ChevronUp,
   Clapperboard,
+  Clock,
   Code2,
+  Crown,
   Download,
   FolderOpen,
   Loader2,
+  Lock,
   Play,
   RotateCcw,
   Save,
   Send,
   ShieldCheck,
+  Sparkles,
   Square,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import type { AuthUser } from '../types/crust.ts';
 import {
   getRenderTierConfig,
   getVideo3DDimensions,
@@ -52,7 +57,6 @@ import {
   loadVideo3DUsageStats,
   LOCAL_FALLBACK_SCENES,
   saveActiveJobSnapshot,
-  saveLocalDailyQuota,
   saveVideo3DCacheEntry,
   saveVideo3DProject,
   saveVideo3DUsageStats,
@@ -62,8 +66,11 @@ import { formatFileSize, triggerBlobDownload } from '../lib/fileBuilder.ts';
 import { apiUrl, crustAuthHeaders } from '../lib/runtimeOrigin.ts';
 
 interface Video3DViewProps {
+  currentUser?: AuthUser | null;
   authToken?: string | null;
   initialPrompt?: string;
+  onOpenProPage?: () => void;
+  onOpenAuth?: (mode?: 'signup' | 'login') => void;
 }
 
 const MAX_AUTO_FIX_RETRIES = 1;
@@ -111,7 +118,25 @@ function formatJobStatusLabel(status: Video3DJobStatus): string {
   }
 }
 
-export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DViewProps) {
+function formatCountdown(targetIso?: string | null): string {
+  if (!targetIso) return '';
+  const diffMs = Date.parse(targetIso) - Date.now();
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return 'Resetting now…';
+  const totalSec = Math.floor(diffMs / 1000);
+  const hours = Math.floor(totalSec / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  if (hours > 0) return `Resets in ${hours}h ${minutes}m`;
+  const seconds = totalSec % 60;
+  return `Resets in ${minutes}m ${seconds}s`;
+}
+
+export function Video3DView({
+  currentUser = null,
+  authToken = null,
+  initialPrompt = '',
+  onOpenProPage,
+  onOpenAuth,
+}: Video3DViewProps) {
   const [prompt, setPrompt] = useState(initialPrompt);
   const [duration, setDuration] = useState<Video3DDuration>(5);
   const [aspect, setAspect] = useState<Video3DAspect>('16:9');
@@ -144,8 +169,8 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
 
   const [usage, setUsage] = useState<Video3DUsageStats>(() => loadVideo3DUsageStats());
   const [serverQuota, setServerQuota] = useState<Video3DQuotaInfo | null>(null);
-  const [localDailyLimit, setLocalDailyLimit] = useState<number>(() => loadLocalDailyQuota(25));
-  const [quotaInput, setQuotaInput] = useState<string>(() => String(loadLocalDailyQuota(25)));
+  const [localDailyLimit] = useState<number>(() => loadLocalDailyQuota(100_000));
+  const [resetCountdown, setResetCountdown] = useState<string>('');
   const [cacheCount, setCacheCount] = useState<number>(() => loadVideo3DCache().length);
   const [savedProjects, setSavedProjects] = useState<Video3DSavedProject[]>(() => loadSavedVideo3DProjects());
   const [interruptedJob, setInterruptedJob] = useState<Video3DActiveJobSnapshot | null>(() => loadInterruptedJob());
@@ -202,10 +227,11 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
     }
   }, []);
 
-  // Fetch initial server usage & quota telemetry
+  // Fetch account-scoped server usage & quota (auto-resets daily at 00:00 UTC+8)
   const refreshServerUsage = useCallback(async () => {
     try {
       const res = await fetch(apiUrl('/api/video3d/usage'), {
+        credentials: 'include',
         headers: crustAuthHeaders(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       });
       if (!res.ok) return;
@@ -219,29 +245,47 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
       }
       if (data.quota) {
         setServerQuota(data.quota);
-        setQuotaInput(String(Math.min(loadLocalDailyQuota(data.quota.dailyQuota), data.quota.hardDailyCap)));
         if (!data.quota.apiConfigured) {
           setFallbackActive(true);
           setFallbackReason(
             'Cloud 3D generation API key is not configured. Local fallback presets, code editing, and preview remain active.'
           );
           setJobStatus('fallback');
-        } else if (data.quota.remaining <= 0) {
-          setFallbackActive(true);
-          setFallbackReason(
-            `Daily cloud quota reached (${data.quota.dailyUsed}/${data.quota.dailyQuota}). Local editor and presets remain active with 0 API usage.`
-          );
-          setJobStatus('fallback');
+        } else if (data.quota.isExhausted || data.quota.tokensRemaining <= 0) {
+          setFallbackActive(false);
+          setFallbackReason(null);
+        } else {
+          setFallbackActive(false);
+          setFallbackReason(null);
         }
       }
     } catch {
-      // Server unreachable: keep local stats and allow fallback mode
+      // Server unreachable: keep last known state without fabricating quota
     }
   }, [authToken]);
 
   useEffect(() => {
     void refreshServerUsage();
-  }, [refreshServerUsage]);
+  }, [refreshServerUsage, currentUser?.id, currentUser?.plan, currentUser?.subscriptionStatus]);
+
+  // Live countdown to next 00:00 UTC+8 reset and automatic refresh when it rolls over
+  useEffect(() => {
+    const nextIso = serverQuota?.nextResetAtIso;
+    if (!nextIso) {
+      setResetCountdown('');
+      return;
+    }
+    const update = () => {
+      setResetCountdown(formatCountdown(nextIso));
+      const diffMs = Date.parse(nextIso) - Date.now();
+      if (Number.isFinite(diffMs) && diffMs <= 0) {
+        void refreshServerUsage();
+      }
+    };
+    update();
+    const id = window.setInterval(update, 30_000);
+    return () => window.clearInterval(id);
+  }, [serverQuota?.nextResetAtIso, refreshServerUsage]);
 
   const dimensions = useMemo(
     () => getVideo3DDimensions(aspect, quality),
@@ -411,7 +455,7 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
         }
       }
 
-      // Enforce local & server daily quota before making a network call
+      // Enforce server-synced daily quota before making a network call
       const quotaCheck = canStartLocalRequest({
         stats: usage,
         localDailyLimit,
@@ -423,11 +467,9 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
           saveVideo3DUsageStats(next);
           return next;
         });
-        setFallbackActive(true);
-        setFallbackReason(quotaCheck.reason || 'Daily quota reached.');
-        setErrorMsg(quotaCheck.reason || 'Daily quota reached.');
+        setErrorMsg(quotaCheck.reason || 'Daily quota exhausted.');
         setErrorRetryable(false);
-        setJobStatus('fallback');
+        setJobStatus('failed');
         return;
       }
 
@@ -471,6 +513,7 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
       try {
         const res = await fetch(apiUrl('/api/video3d/generate'), {
           method: 'POST',
+          credentials: 'include',
           signal: controller.signal,
           headers: crustAuthHeaders({
             'Content-Type': 'application/json',
@@ -507,6 +550,12 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
         }
 
         if (!res.ok || !data.scene) {
+          if (data.code === 'QUOTA_EXHAUSTED') {
+            setErrorMsg(data.error || "You've used all your free 3D video generation quota.");
+            setErrorRetryable(false);
+            setJobStatus('failed');
+            return;
+          }
           const classified = classifyVideo3DApiError(res.status, data.code, data.error);
           setErrorMsg(classified.message);
           setErrorRetryable(classified.retryable);
@@ -702,38 +751,6 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
     iframeRef.current?.contentWindow?.postMessage({ type: 'CANCEL_RECORD' }, '*');
   };
 
-  const handleSaveQuota = async () => {
-    const parsed = Number(quotaInput);
-    if (!Number.isFinite(parsed) || parsed < 1) return;
-    const hardCap = serverQuota?.hardDailyCap ?? 500;
-    const safeLocal = saveLocalDailyQuota(Math.min(parsed, hardCap));
-    setLocalDailyLimit(safeLocal);
-    setQuotaInput(String(safeLocal));
-    try {
-      const res = await fetch(apiUrl('/api/video3d/quota'), {
-        method: 'POST',
-        headers: crustAuthHeaders({
-          'Content-Type': 'application/json',
-          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-        }),
-        body: JSON.stringify({ dailyQuota: safeLocal }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { quota?: Video3DQuotaInfo; clampedToServerCap?: boolean };
-        if (data.quota) {
-          setServerQuota(data.quota);
-          setInfoNotice(
-            data.clampedToServerCap
-              ? `Daily quota capped at server limit (${data.quota.hardDailyCap}).`
-              : `Daily quota updated to ${data.quota.dailyQuota}.`
-          );
-        }
-      }
-    } catch {
-      setInfoNotice(`Local daily limit saved (${safeLocal}).`);
-    }
-  };
-
   const handleGlbUpload = async (file: File | undefined) => {
     if (!file) return;
     setErrorMsg(null);
@@ -755,10 +772,16 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
     }
   };
 
-  const effectiveQuota = serverQuota?.dailyQuota ?? localDailyLimit;
-  const effectiveUsed = serverQuota?.dailyUsed ?? usage.dailyRequests;
-  const effectiveRemaining = Math.max(0, effectiveQuota - effectiveUsed);
+  const isProActive = Boolean(serverQuota?.isProActive);
+  const effectiveQuota = serverQuota?.dailyLimitTokens ?? 100_000;
+  const effectiveUsed = serverQuota?.tokensUsedToday ?? 0;
+  const effectiveRemaining = Math.max(0, serverQuota?.tokensRemaining ?? effectiveQuota);
+  const isQuotaExhausted = Boolean(
+    serverQuota && (serverQuota.isExhausted || serverQuota.tokensRemaining <= 0)
+  );
   const quotaPct = Math.min(100, Math.round((effectiveUsed / Math.max(1, effectiveQuota)) * 100));
+  const proPricePhp = serverQuota?.proMonthlyPricePhp ?? 200;
+  const nextResetDisplay = serverQuota?.nextResetDisplay || 'Tomorrow at 12:00 AM UTC+8';
 
   const aspectBoxClass =
     aspect === '9:16'
@@ -768,7 +791,7 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
       : 'aspect-video w-full max-w-4xl';
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[#09090B] text-zinc-100 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col bg-[#141413] text-zinc-100 overflow-hidden">
       {/* Compact Top Bar (solid surface, zero backdrop-blur over WebGL) */}
       <div className="border-b border-zinc-800 bg-zinc-950 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -789,16 +812,26 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
           <button
             type="button"
             onClick={() => setActivePanel((p) => (p === 'dashboard' ? 'none' : 'dashboard'))}
-            className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+            className={`min-h-[34px] px-2.5 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
               activePanel === 'dashboard'
-                ? 'bg-white text-zinc-950 border-white'
-                : 'bg-zinc-900 text-zinc-200 border-zinc-800 hover:border-zinc-600'
+                ? 'bg-[#F5F4F0] text-[#141413] border-[#F5F4F0]'
+                : isQuotaExhausted
+                ? 'bg-[#D97757]/15 text-[#D97757] border-[#D97757]/50 hover:bg-[#D97757]/25'
+                : 'bg-[#20201E] text-[#F5F4F0] border-[#3A3936] hover:border-[#4A4945]'
             }`}
-            title="API Usage & Quota"
+            title="3D Video Generation Quota"
           >
-            <Activity className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline tabular-nums">
-              {effectiveRemaining}/{effectiveQuota}
+            {isProActive ? (
+              <Crown className="w-3.5 h-3.5 text-[#D97757]" />
+            ) : (
+              <Activity className="w-3.5 h-3.5" />
+            )}
+            <span className="tabular-nums">
+              {effectiveRemaining.toLocaleString()}
+              <span className="hidden sm:inline opacity-70">
+                {' '}
+                / {effectiveQuota.toLocaleString()}
+              </span>
             </span>
           </button>
 
@@ -855,13 +888,27 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
 
       {/* Collapsible Panels: Usage Dashboard / Saved Projects / Local Code Editor */}
       {activePanel === 'dashboard' && (
-        <div className="border-b border-zinc-800 bg-[#111113] px-3 sm:px-5 py-3 shrink-0">
+        <div className="border-b border-[#343431] bg-[#1B1B19] px-3 sm:px-5 py-3 shrink-0">
           <div className="max-w-4xl mx-auto space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-xs font-semibold text-white">API Usage & Quota Dashboard</h2>
-                <p className="text-[11px] text-zinc-400">
-                  Resets daily ({serverQuota?.resetDate || usage.dailyResetDate} UTC) · Status: {formatJobStatusLabel(jobStatus)}
+                <div className="flex items-center gap-2">
+                  <h2 className="text-xs font-semibold text-[#F5F4F0]">
+                    3D Video Generation Quota
+                  </h2>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                      isProActive
+                        ? 'bg-[#D97757]/15 text-[#D97757] border border-[#D97757]/40'
+                        : 'bg-[#30302E] text-[#A5A49F] border border-[#3A3936]'
+                    }`}
+                  >
+                    {isProActive ? 'VEX Pro' : 'Free Plan'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#A5A49F] mt-0.5">
+                  Resets daily at {nextResetDisplay}
+                  {resetCountdown ? ` · ${resetCountdown}` : ''}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -872,85 +919,75 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
                     setCacheCount(0);
                     setInfoNotice('Local scene cache cleared.');
                   }}
-                  className="text-[11px] text-zinc-400 hover:text-white px-2 py-1 rounded-lg border border-zinc-800 cursor-pointer"
+                  className="text-[11px] text-[#A5A49F] hover:text-[#F5F4F0] px-2 py-1 rounded-lg border border-[#3A3936] cursor-pointer"
                 >
                   Clear cache ({cacheCount})
                 </button>
                 <button
                   type="button"
                   onClick={() => void refreshServerUsage()}
-                  className="text-[11px] text-zinc-300 hover:text-white px-2 py-1 rounded-lg border border-zinc-700 cursor-pointer"
+                  className="text-[11px] text-[#F5F4F0] px-2 py-1 rounded-lg border border-[#3A3936] hover:bg-[#30302E] cursor-pointer"
                 >
                   Refresh
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-xs">
-              <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2">
-                <p className="text-[10px] text-zinc-500">Requests</p>
-                <p className="font-semibold text-white tabular-nums">{usage.totalRequests}</p>
-              </div>
-              <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2">
-                <p className="text-[10px] text-zinc-500">Succeeded</p>
-                <p className="font-semibold text-white tabular-nums">{usage.successfulGenerations}</p>
-              </div>
-              <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2">
-                <p className="text-[10px] text-zinc-500">Failed</p>
-                <p className="font-semibold text-zinc-200 tabular-nums">{usage.failedGenerations}</p>
-              </div>
-              <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2">
-                <p className="text-[10px] text-zinc-500">Cache Hits</p>
-                <p className="font-semibold text-white tabular-nums">{usage.cacheHits}</p>
-              </div>
-              <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2">
-                <p className="text-[10px] text-zinc-500">Tokens Used</p>
-                <p className="font-semibold text-white tabular-nums">
-                  {usage.estimatedTokensUsed.toLocaleString()}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className="rounded-lg bg-[#141413] border border-[#343431] p-2.5">
+                <p className="text-[10px] text-[#777670]">Remaining Today</p>
+                <p className="font-semibold text-[#F5F4F0] tabular-nums">
+                  {effectiveRemaining.toLocaleString()}
                 </p>
               </div>
-              <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2">
-                <p className="text-[10px] text-zinc-500">Remaining</p>
-                <p className="font-semibold text-white tabular-nums">
-                  {effectiveRemaining} / {effectiveQuota}
+              <div className="rounded-lg bg-[#141413] border border-[#343431] p-2.5">
+                <p className="text-[10px] text-[#777670]">Used Today</p>
+                <p className="font-semibold text-[#F5F4F0] tabular-nums">
+                  {effectiveUsed.toLocaleString()} / {effectiveQuota.toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-lg bg-[#141413] border border-[#343431] p-2.5">
+                <p className="text-[10px] text-[#777670]">Succeeded</p>
+                <p className="font-semibold text-[#F5F4F0] tabular-nums">
+                  {usage.successfulGenerations}
+                </p>
+              </div>
+              <div className="rounded-lg bg-[#141413] border border-[#343431] p-2.5">
+                <p className="text-[10px] text-[#777670]">Failed (0 Charged)</p>
+                <p className="font-semibold text-[#A5A49F] tabular-nums">
+                  {usage.failedGenerations}
                 </p>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="h-1.5 w-full rounded-full bg-zinc-900 overflow-hidden border border-zinc-800">
+              <div className="h-1.5 w-full rounded-full bg-[#141413] overflow-hidden border border-[#343431]">
                 <div
-                  className="h-full bg-white transition-all"
+                  className={`h-full transition-all ${
+                    isQuotaExhausted ? 'bg-[#D97757]' : 'bg-[#F5F4F0]'
+                  }`}
                   style={{ width: `${quotaPct}%` }}
                 />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A5A49F]">
                 <span>
-                  {serverQuota
-                    ? `Server cap: ${serverQuota.hardDailyCap}/day · Blocked by quota: ${usage.quotaBlocked}`
-                    : `Local tracking active · Blocked by quota: ${usage.quotaBlocked}`}
+                  {serverQuota?.accountScope === 'account'
+                    ? 'Synced to your account · Enforced server-side'
+                    : 'Sign in to sync your daily quota across devices'}
                 </span>
-                <div className="inline-flex items-center gap-1.5">
-                  <label htmlFor="vex-v3d-quota" className="text-zinc-400">
-                    Daily limit:
-                  </label>
-                  <input
-                    id="vex-v3d-quota"
-                    type="number"
-                    min={1}
-                    max={serverQuota?.hardDailyCap ?? 500}
-                    value={quotaInput}
-                    onChange={(e) => setQuotaInput(e.target.value)}
-                    className="w-16 rounded-md bg-zinc-950 border border-zinc-700 px-2 py-0.5 text-white tabular-nums"
-                  />
+                {!isProActive && (onOpenProPage || onOpenAuth) && (
                   <button
                     type="button"
-                    onClick={() => void handleSaveQuota()}
-                    className="px-2 py-0.5 rounded-md bg-white text-zinc-950 font-semibold cursor-pointer"
+                    onClick={() => {
+                      if (!currentUser && onOpenAuth) onOpenAuth('signup');
+                      else onOpenProPage?.();
+                    }}
+                    className="text-[#D97757] hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
                   >
-                    Set
+                    <Crown className="w-3 h-3" />
+                    Upgrade to VEX Pro (₱{proPricePhp} / month)
                   </button>
-                </div>
+                )}
               </div>
             </div>
           </div>
@@ -958,7 +995,7 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
       )}
 
       {activePanel === 'projects' && (
-        <div className="border-b border-zinc-800 bg-[#111113] px-3 sm:px-5 py-3 shrink-0 max-h-[34dvh] overflow-y-auto">
+        <div className="border-b border-zinc-800 bg-[#1B1B19] px-3 sm:px-5 py-3 shrink-0 max-h-[34dvh] overflow-y-auto">
           <div className="max-w-4xl mx-auto space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold text-white">Saved Projects & Local Presets</h2>
@@ -1029,7 +1066,7 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
       )}
 
       {activePanel === 'editor' && (
-        <div className="border-b border-zinc-800 bg-[#111113] px-3 sm:px-5 py-3 shrink-0">
+        <div className="border-b border-zinc-800 bg-[#1B1B19] px-3 sm:px-5 py-3 shrink-0">
           <div className="max-w-4xl mx-auto space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -1111,7 +1148,92 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
           </div>
         )}
 
-        {scene ? (
+        {isQuotaExhausted ? (
+          <div
+            role="region"
+            aria-label="Daily Quota Exhausted"
+            className="max-w-md w-full rounded-2xl border border-[#3A3936] bg-[#1B1B19] p-6 sm:p-7 text-center space-y-5 shadow-2xl"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-[#D97757]/12 border border-[#D97757]/35 flex items-center justify-center mx-auto">
+              <Lock className="w-6 h-6 text-[#D97757]" aria-hidden="true" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h2 className="font-display text-xl font-bold tracking-tight text-[#F5F4F0]">
+                {isProActive ? 'Pro Quota Reached' : 'Daily Quota Exhausted'}
+              </h2>
+              <p className="text-sm text-[#A5A49F] leading-relaxed">
+                {isProActive
+                  ? "You've reached your daily Pro 3D video generation quota."
+                  : "You've used all your free 3D video generation quota."}
+              </p>
+            </div>
+
+            {/* Counter & progress bar */}
+            <div className="rounded-xl bg-[#141413] border border-[#343431] p-4 space-y-2.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[#777670]">
+                  3D Video Quota
+                </span>
+                <span className="text-base font-bold text-[#F5F4F0] tabular-nums">
+                  {effectiveRemaining.toLocaleString()} / {effectiveQuota.toLocaleString()}
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-[#20201E] overflow-hidden border border-[#343431]">
+                <div className="h-full w-full bg-[#D97757]" />
+              </div>
+              <div className="flex flex-col items-center gap-0.5 pt-1 text-xs text-[#A5A49F]">
+                <span className="inline-flex items-center gap-1.5 text-[#F5F4F0] font-medium">
+                  <Clock className="w-3.5 h-3.5 text-[#D97757]" aria-hidden="true" />
+                  Your quota resets tomorrow.
+                </span>
+                <span className="text-[11px] text-[#777670] tabular-nums">
+                  {nextResetDisplay}
+                  {resetCountdown ? ` · ${resetCountdown}` : ''}
+                </span>
+              </div>
+            </div>
+
+            {/* Upgrade Section */}
+            {!isProActive && (
+              <div className="rounded-xl border border-[#D97757]/40 bg-[#20201E] p-4 text-left space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-[#F5F4F0]">Need more quota?</p>
+                    <p className="text-xs text-[#A5A49F] leading-relaxed">
+                      Upgrade to VEX Pro and unlock access to VEX Turbo!
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-bold text-[#D97757] tabular-nums whitespace-nowrap">
+                      ₱{proPricePhp} / month
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!currentUser && onOpenAuth) {
+                      onOpenAuth('signup');
+                    } else {
+                      onOpenProPage?.();
+                    }
+                  }}
+                  className="w-full min-h-[44px] rounded-xl bg-[#D97757] hover:bg-[#C86A4B] text-[#141413] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Crown className="w-4 h-4" aria-hidden="true" />
+                  <span>{currentUser ? 'Upgrade to VEX Pro' : 'Sign in to Upgrade'}</span>
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            <p className="text-[11px] text-[#777670]">
+              Chat, coding, website generation, and Drive remain fully available.
+            </p>
+          </div>
+        ) : scene ? (
           <div
             className={`${aspectBoxClass} rounded-2xl overflow-hidden border border-zinc-800 bg-black relative flex items-center justify-center shadow-2xl`}
           >
@@ -1123,18 +1245,18 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
               title={`3D preview: ${scene.title}`}
               sandbox="allow-scripts"
               referrerPolicy="no-referrer"
-              className="w-full h-full border-0 bg-[#09090B]"
+              className="w-full h-full border-0 bg-[#141413]"
             />
 
             {!sceneReady && !errorMsg && (
-              <div className="absolute inset-0 bg-[#09090B]/90 flex flex-col items-center justify-center gap-2 text-xs text-zinc-300 pointer-events-none">
+              <div className="absolute inset-0 bg-[#141413]/90 flex flex-col items-center justify-center gap-2 text-xs text-zinc-300 pointer-events-none">
                 <Loader2 className="w-5 h-5 animate-spin text-white" />
                 <span>{statusLabel || 'Loading 3D preview...'}</span>
               </div>
             )}
           </div>
         ) : (
-          <div className="max-w-lg w-full rounded-2xl border border-zinc-800 bg-[#111113] p-6 sm:p-7 text-center space-y-4">
+          <div className="max-w-lg w-full rounded-2xl border border-zinc-800 bg-[#1B1B19] p-6 sm:p-7 text-center space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto">
               <Box className="w-7 h-7 text-white" />
             </div>
@@ -1143,14 +1265,18 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
               <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
                 Preview in fast Draft (480p) before exporting Standard or High quality. Use local presets anytime with 0 API credits.
               </p>
+              <p className="text-[11px] text-[#A5A49F] mt-2 tabular-nums">
+                {isProActive ? 'VEX Pro' : 'Free Plan'} · {effectiveRemaining.toLocaleString()} / {effectiveQuota.toLocaleString()} quota remaining
+              </p>
             </div>
             <div className="flex flex-col gap-2">
               {STARTER_PROMPTS.map((starter) => (
                 <button
                   key={starter}
                   type="button"
+                  disabled={isQuotaExhausted}
                   onClick={() => void requestScene({ promptText: starter, editExisting: false })}
-                  className="min-h-[40px] px-4 rounded-xl border border-zinc-800 bg-zinc-950 hover:bg-zinc-900 text-xs text-zinc-200 hover:text-white cursor-pointer text-left"
+                  className="min-h-[40px] px-4 rounded-xl border border-zinc-800 bg-zinc-950 hover:bg-zinc-900 text-xs text-zinc-200 hover:text-white cursor-pointer text-left disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {starter}
                 </button>
@@ -1243,7 +1369,7 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
             )}
 
             {renderedVideo && (
-              <div className="rounded-xl bg-[#111113] border border-zinc-700 p-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-xl bg-[#1B1B19] border border-zinc-700 p-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-white truncate">
                     {renderedVideo.filename}
@@ -1282,7 +1408,7 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
       </div>
 
       {/* Collapsible Bottom Control Dock */}
-      <div className="border-t border-zinc-800 bg-zinc-950 px-3 sm:px-5 pt-2 pb-20 md:pb-3 shrink-0">
+      <div className="border-t border-[#343431] bg-[#141413] px-3 sm:px-5 pt-2 pb-[max(12px,env(safe-area-inset-bottom,0px))] md:pb-3 shrink-0">
         <div className="max-w-4xl mx-auto space-y-2">
           <div className="flex items-center justify-between gap-2">
             <button
@@ -1431,10 +1557,11 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
             </div>
           )}
 
-          {/* Prompt / Follow-up edit input */}
+          {/* Prompt / Follow-up edit input (disabled completely when quota is exhausted) */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (isQuotaExhausted) return;
               void requestScene({
                 promptText: prompt,
                 editExisting: Boolean(scene),
@@ -1444,14 +1571,17 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
           >
             <input
               type="text"
+              disabled={isQuotaExhausted}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder={
-                scene
+                isQuotaExhausted
+                  ? 'Daily quota exhausted — resets tomorrow at 12:00 AM UTC+8'
+                  : scene
                   ? 'Follow-up edit (e.g. "make it red", "zoom closer")...'
                   : 'Describe your 3D video (e.g. "neon VEX logo spinning in space")...'
               }
-              className="flex-1 min-h-[44px] rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-600"
+              className="flex-1 min-h-[44px] rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-600 disabled:opacity-45 disabled:cursor-not-allowed"
             />
             {isGenerating ? (
               <button
@@ -1466,12 +1596,14 @@ export function Video3DView({ authToken = null, initialPrompt = '' }: Video3DVie
             ) : (
               <button
                 type="submit"
-                disabled={!prompt.trim()}
-                aria-label={scene ? 'Update 3D scene' : 'Generate 3D scene'}
-                className="min-w-[44px] min-h-[44px] px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 shrink-0"
+                disabled={isQuotaExhausted || !prompt.trim()}
+                aria-label={isQuotaExhausted ? 'Daily quota exhausted' : scene ? 'Update 3D scene' : 'Generate 3D scene'}
+                className="min-w-[44px] min-h-[44px] px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
               >
-                <Send className="w-4 h-4" />
-                <span className="hidden sm:inline">{cachedMatchExists ? 'Load cached' : scene ? 'Update' : 'Create'}</span>
+                {isQuotaExhausted ? <Lock className="w-4 h-4" /> : <Send className="w-4 h-4" />}
+                <span className="hidden sm:inline">
+                  {isQuotaExhausted ? 'Locked' : cachedMatchExists ? 'Load cached' : scene ? 'Update' : 'Create'}
+                </span>
               </button>
             )}
           </form>

@@ -90,9 +90,14 @@ import { createSubscriptionService } from './server/subscriptionService.ts';
 import { createVexDriveService } from './server/vexDriveService.ts';
 import {
   classifyVexTaskComplexity,
+  DEFAULT_VEX_EFFORT,
   hasProModelAccess,
+  isValidVexEffort,
   isValidVexModelId,
+  normalizeVexEffort,
   normalizeVexModelId,
+  VEX_EFFORT_CONFIGS,
+  type VexEffortLevel,
   type VexModelConfig,
   type VexModelId,
   type VexTaskComplexity,
@@ -223,48 +228,56 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const CONFIG_FILE_PATH = path.resolve(__dirname, '.crust-bakery-config.json');
-const PREORDERS_FILE_PATH = path.resolve(__dirname, '.crust-preorders.json');
-const METRICS_FILE_PATH = path.resolve(__dirname, '.crust-daily-metrics.json');
-const FAILURE_LOGS_FILE_PATH = path.resolve(__dirname, '.crust-failure-logs.json');
-const UNANSWERED_FILE_PATH = path.resolve(__dirname, '.crust-unanswered.json');
-const WEEKLY_REPORTS_FILE_PATH = path.resolve(__dirname, '.crust-weekly-reports.json');
-const TOKEN_USAGE_FILE_PATH = path.resolve(__dirname, '.crust-token-usage.json');
-const QUESTIONS_LOG_FILE_PATH = path.resolve(__dirname, '.crust-questions-log.json');
-const FEEDBACK_FILE_PATH = path.resolve(__dirname, '.crust-feedback.json');
-const EXPORT_STATUS_FILE_PATH = path.resolve(__dirname, '.crust-export-status.json');
-const STAFF_PIN_FILE_PATH = path.resolve(__dirname, '.crust-staff-pin.json');
-const USERS_FILE_PATH = path.resolve(__dirname, '.crust-users.json');
-const PASSWORD_RESETS_FILE_PATH = path.resolve(__dirname, '.crust-password-resets.json');
-const EMAIL_CODES_FILE_PATH = path.resolve(__dirname, '.crust-email-codes.json');
-const SIGNUP_FUNNEL_FILE_PATH = path.resolve(__dirname, '.crust-signup-funnel.json');
-const TOKEN_GRANTS_FILE_PATH = path.resolve(__dirname, '.crust-token-grants.json');
-const TOKEN_LEDGER_FILE_PATH = path.resolve(__dirname, '.crust-token-ledger.json');
-const TOKEN_SETTINGS_FILE_PATH = path.resolve(__dirname, '.crust-token-settings.json');
-const TOKEN_SETTINGS_AUDIT_FILE_PATH = path.resolve(__dirname, '.crust-token-settings-audit.json');
-const TOKEN_RESET_ATTEMPTS_FILE_PATH = path.resolve(__dirname, '.crust-token-reset-attempts.json');
-const TOKEN_ALERTS_FILE_PATH = path.resolve(__dirname, '.crust-token-alerts.json');
-const ABUSE_RATE_FILE_PATH = path.resolve(__dirname, '.crust-abuse-rate.json');
-const SESSION_SECRET_FILE_PATH = path.resolve(__dirname, '.crust-session-secret');
-const SESSIONS_FILE_PATH = path.resolve(__dirname, '.crust-sessions.json');
-const IMAGE_USAGE_FILE_PATH = path.resolve(__dirname, '.crust-image-usage.json');
-const CHAT_HISTORY_FILE_PATH = path.resolve(__dirname, '.crust-chat-history.json');
-const FRIENDSHIPS_FILE_PATH = path.resolve(__dirname, '.crust-friendships.json');
-const FRIEND_RATE_FILE_PATH = path.resolve(__dirname, '.crust-friend-rate.json');
-const DIRECT_MESSAGES_FILE_PATH = path.resolve(__dirname, '.crust-direct-messages.json');
-const NOTIFICATIONS_FILE_PATH = path.resolve(__dirname, '.crust-notifications.json');
-const EMAIL_NOTIF_LOG_FILE_PATH = path.resolve(__dirname, '.crust-email-notifications-log.json');
-const GENERATED_IMAGES_DIR = path.resolve(__dirname, '.crust-generated-images');
-const PRIVATE_PHOTOS_DIR = path.resolve(__dirname, '.crust-private-photos');
-const PRIVATE_PHOTOS_META_PATH = path.resolve(__dirname, '.crust-private-photos.json');
-const HOURLY_GRANT_LOG_PATH = path.resolve(__dirname, '.crust-hourly-grant-log.json');
-const JOB_RUNS_FILE_PATH = path.resolve(__dirname, '.crust-job-runs.json');
-const UPTIME_ALERTS_FILE_PATH = path.resolve(__dirname, '.crust-uptime-alerts.json');
-const DAILY_STATUS_CHECKS_FILE_PATH = path.resolve(__dirname, '.crust-daily-status-checks.json');
-const CLIENT_LOAD_ERRORS_FILE_PATH = path.resolve(__dirname, '.crust-client-load-errors.json');
-const OPS_RESTARTS_FILE_PATH = path.resolve(__dirname, '.crust-ops-restarts.json');
-const BACKUPS_DIR = path.resolve(__dirname, '.crust-backups');
-const EXPORTS_BASE_DIR = path.resolve(__dirname, '.crust-exports');
+const DATA_DIR = process.env.DATA_DIR?.trim()
+  ? path.resolve(process.env.DATA_DIR.trim())
+  : __dirname;
+try {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+} catch (err) {
+  console.error('[VEX AI] Failed to initialize DATA_DIR:', DATA_DIR, err);
+}
+const CONFIG_FILE_PATH = path.resolve(DATA_DIR, '.crust-bakery-config.json');
+const PREORDERS_FILE_PATH = path.resolve(DATA_DIR, '.crust-preorders.json');
+const METRICS_FILE_PATH = path.resolve(DATA_DIR, '.crust-daily-metrics.json');
+const FAILURE_LOGS_FILE_PATH = path.resolve(DATA_DIR, '.crust-failure-logs.json');
+const UNANSWERED_FILE_PATH = path.resolve(DATA_DIR, '.crust-unanswered.json');
+const WEEKLY_REPORTS_FILE_PATH = path.resolve(DATA_DIR, '.crust-weekly-reports.json');
+const TOKEN_USAGE_FILE_PATH = path.resolve(DATA_DIR, '.crust-token-usage.json');
+const QUESTIONS_LOG_FILE_PATH = path.resolve(DATA_DIR, '.crust-questions-log.json');
+const FEEDBACK_FILE_PATH = path.resolve(DATA_DIR, '.crust-feedback.json');
+const EXPORT_STATUS_FILE_PATH = path.resolve(DATA_DIR, '.crust-export-status.json');
+const STAFF_PIN_FILE_PATH = path.resolve(DATA_DIR, '.crust-staff-pin.json');
+const USERS_FILE_PATH = path.resolve(DATA_DIR, '.crust-users.json');
+const PASSWORD_RESETS_FILE_PATH = path.resolve(DATA_DIR, '.crust-password-resets.json');
+const EMAIL_CODES_FILE_PATH = path.resolve(DATA_DIR, '.crust-email-codes.json');
+const SIGNUP_FUNNEL_FILE_PATH = path.resolve(DATA_DIR, '.crust-signup-funnel.json');
+const TOKEN_GRANTS_FILE_PATH = path.resolve(DATA_DIR, '.crust-token-grants.json');
+const TOKEN_LEDGER_FILE_PATH = path.resolve(DATA_DIR, '.crust-token-ledger.json');
+const TOKEN_SETTINGS_FILE_PATH = path.resolve(DATA_DIR, '.crust-token-settings.json');
+const TOKEN_SETTINGS_AUDIT_FILE_PATH = path.resolve(DATA_DIR, '.crust-token-settings-audit.json');
+const TOKEN_RESET_ATTEMPTS_FILE_PATH = path.resolve(DATA_DIR, '.crust-token-reset-attempts.json');
+const TOKEN_ALERTS_FILE_PATH = path.resolve(DATA_DIR, '.crust-token-alerts.json');
+const ABUSE_RATE_FILE_PATH = path.resolve(DATA_DIR, '.crust-abuse-rate.json');
+const SESSION_SECRET_FILE_PATH = path.resolve(DATA_DIR, '.crust-session-secret');
+const SESSIONS_FILE_PATH = path.resolve(DATA_DIR, '.crust-sessions.json');
+const IMAGE_USAGE_FILE_PATH = path.resolve(DATA_DIR, '.crust-image-usage.json');
+const CHAT_HISTORY_FILE_PATH = path.resolve(DATA_DIR, '.crust-chat-history.json');
+const FRIENDSHIPS_FILE_PATH = path.resolve(DATA_DIR, '.crust-friendships.json');
+const FRIEND_RATE_FILE_PATH = path.resolve(DATA_DIR, '.crust-friend-rate.json');
+const DIRECT_MESSAGES_FILE_PATH = path.resolve(DATA_DIR, '.crust-direct-messages.json');
+const NOTIFICATIONS_FILE_PATH = path.resolve(DATA_DIR, '.crust-notifications.json');
+const EMAIL_NOTIF_LOG_FILE_PATH = path.resolve(DATA_DIR, '.crust-email-notifications-log.json');
+const GENERATED_IMAGES_DIR = path.resolve(DATA_DIR, '.crust-generated-images');
+const PRIVATE_PHOTOS_DIR = path.resolve(DATA_DIR, '.crust-private-photos');
+const PRIVATE_PHOTOS_META_PATH = path.resolve(DATA_DIR, '.crust-private-photos.json');
+const HOURLY_GRANT_LOG_PATH = path.resolve(DATA_DIR, '.crust-hourly-grant-log.json');
+const JOB_RUNS_FILE_PATH = path.resolve(DATA_DIR, '.crust-job-runs.json');
+const UPTIME_ALERTS_FILE_PATH = path.resolve(DATA_DIR, '.crust-uptime-alerts.json');
+const DAILY_STATUS_CHECKS_FILE_PATH = path.resolve(DATA_DIR, '.crust-daily-status-checks.json');
+const CLIENT_LOAD_ERRORS_FILE_PATH = path.resolve(DATA_DIR, '.crust-client-load-errors.json');
+const OPS_RESTARTS_FILE_PATH = path.resolve(DATA_DIR, '.crust-ops-restarts.json');
+const BACKUPS_DIR = path.resolve(DATA_DIR, '.crust-backups');
+const EXPORTS_BASE_DIR = path.resolve(DATA_DIR, '.crust-exports');
 const FIREBASE_CONFIG_PATH = path.resolve(__dirname, 'firebase-applet-config.json');
 
 function isImageGenerationEnabled(): boolean {
@@ -423,10 +436,13 @@ async function testOpenAiApiKeyConnection(candidateKey: string): Promise<{
   status: 'connected' | 'invalid' | 'error';
   message: string;
 }> {
+  const openAiBaseUrl = (
+    process.env.OPENAI_API_BASE_URL?.trim() || 'https://api.openai.com/v1'
+  ).replace(/\/+$/, '');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
   try {
-    const resp = await fetch('https://api.openai.com/v1/models', {
+    const resp = await fetch(`${openAiBaseUrl}/models`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${candidateKey}` },
       signal: controller.signal,
@@ -434,17 +450,39 @@ async function testOpenAiApiKeyConnection(candidateKey: string): Promise<{
     if (resp.ok) {
       return { ok: true, status: 'connected', message: 'Connected to OpenAI API successfully.' };
     }
-    if (resp.status === 401 || resp.status === 403) {
+    const rawErr = await resp.text().catch(() => '');
+    let apiErrCode = '';
+    try {
+      const parsed = JSON.parse(rawErr) as { error?: { code?: string; type?: string } };
+      apiErrCode = String(parsed?.error?.code || parsed?.error?.type || '').toLowerCase();
+    } catch {
+      // ignore parse failure
+    }
+    if (resp.status === 401 || resp.status === 403 || apiErrCode === 'invalid_api_key') {
       return {
         ok: false,
         status: 'invalid',
         message: 'OpenAI rejected this API key (HTTP ' + resp.status + '). Check the key and try again.',
       };
     }
+    if (resp.status === 429) {
+      if (apiErrCode === 'insufficient_quota' || /insufficient_quota|exceeded your current quota/i.test(rawErr)) {
+        return {
+          ok: false,
+          status: 'error',
+          message: 'OpenAI API key is valid, but your OpenAI account quota/billing limit is exhausted (HTTP 429).',
+        };
+      }
+      return {
+        ok: false,
+        status: 'error',
+        message: 'OpenAI API key reached a rate limit right now (HTTP 429). Try testing again shortly.',
+      };
+    }
     return {
       ok: false,
       status: 'error',
-      message: 'OpenAI responded with HTTP ' + resp.status + '. The key was saved, try testing again shortly.',
+      message: 'OpenAI responded with HTTP ' + resp.status + '. Try testing again shortly.',
     };
   } catch {
     return {
@@ -612,14 +650,111 @@ function hasConfiguredGeminiApiKey(): boolean {
 
 function redactGeminiSecrets(text: string): string {
   let out = String(text || '');
-  const liveKey = process.env.GEMINI_API_KEY?.trim();
-  if (liveKey && liveKey.length > 6) {
-    out = out.split(liveKey).join('YOUR_API_KEY');
+  const liveGeminiKey = process.env.GEMINI_API_KEY?.trim();
+  if (liveGeminiKey && liveGeminiKey.length > 6) {
+    out = out.split(liveGeminiKey).join('YOUR_API_KEY');
+  }
+  const liveOpenAiKey = getEffectiveOpenAiApiKey();
+  if (liveOpenAiKey && liveOpenAiKey.length > 6) {
+    out = out.split(liveOpenAiKey).join('YOUR_OPENAI_API_KEY');
   }
   out = out.replace(/AIza[0-9A-Za-z_-]{20,}/g, 'YOUR_API_KEY');
+  out = out.replace(/\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{12,}/g, 'YOUR_OPENAI_API_KEY');
+  out = out.replace(/(Bearer\s+)[^\s"',}]+/gi, '$1REDACTED_TOKEN');
   out = out.replace(/([?&]key=)[^&\s"']+/gi, '$1YOUR_API_KEY');
   out = out.replace(/(x-goog-api-key["'\s:=]+)[^\s"',}]+/gi, '$1YOUR_API_KEY');
   return out;
+}
+
+function classifyOpenAiHttpError(statusCode: number | undefined, rawMessage: string): {
+  category: '401' | '403' | '404' | '429_quota' | '429_rate' | '5xx';
+  httpStatus: number;
+  upstreamStatus: number;
+  code: string;
+  userMessage: string;
+  retryable: boolean;
+  redactedBody: string;
+} {
+  const redactedBody = redactGeminiSecrets(rawMessage).slice(0, 600);
+  const lower = redactedBody.toLowerCase();
+  let apiCode = '';
+  try {
+    const parsed = JSON.parse(rawMessage) as { error?: { code?: string; type?: string } };
+    apiCode = String(parsed?.error?.code || parsed?.error?.type || '').toLowerCase();
+  } catch {
+    // Plain text error body
+  }
+
+  if (statusCode === 401 || apiCode === 'invalid_api_key' || lower.includes('invalid_api_key') || lower.includes('incorrect api key')) {
+    return {
+      category: '401',
+      httpStatus: 401,
+      upstreamStatus: statusCode ?? 401,
+      code: 'OPENAI_INVALID_KEY',
+      userMessage: 'VEX Intelligence could not authenticate with OpenAI. An administrator should update or test OPENAI_API_KEY.',
+      retryable: false,
+      redactedBody,
+    };
+  }
+  if (statusCode === 403 || apiCode.includes('unsupported_country') || lower.includes('permission')) {
+    return {
+      category: '403',
+      httpStatus: 403,
+      upstreamStatus: statusCode ?? 403,
+      code: 'OPENAI_ACCESS_FORBIDDEN',
+      userMessage: 'VEX Intelligence access was declined by OpenAI for this API key or region.',
+      retryable: false,
+      redactedBody,
+    };
+  }
+  if (statusCode === 404 || apiCode === 'model_not_found' || lower.includes('model_not_found') || lower.includes('does not exist')) {
+    return {
+      category: '404',
+      httpStatus: 404,
+      upstreamStatus: statusCode ?? 404,
+      code: 'OPENAI_MODEL_NOT_FOUND',
+      userMessage: 'The configured OpenAI model for VEX Intelligence was not found or is not accessible with this API key.',
+      retryable: false,
+      redactedBody,
+    };
+  }
+  if (
+    statusCode === 429 &&
+    (apiCode === 'insufficient_quota' ||
+      lower.includes('insufficient_quota') ||
+      lower.includes('exceeded your current quota') ||
+      lower.includes('billing'))
+  ) {
+    return {
+      category: '429_quota',
+      httpStatus: 429,
+      upstreamStatus: 429,
+      code: 'OPENAI_QUOTA_EXCEEDED',
+      userMessage: 'OpenAI API quota/billing limit reached. Please check OpenAI billing or switch to VEX Flash.',
+      retryable: false,
+      redactedBody,
+    };
+  }
+  if (statusCode === 429 || apiCode === 'rate_limit_exceeded' || lower.includes('rate limit')) {
+    return {
+      category: '429_rate',
+      httpStatus: 429,
+      upstreamStatus: statusCode ?? 429,
+      code: 'AI_QUOTA_BUSY',
+      userMessage: 'VEX Intelligence is busy right now (OpenAI rate limit). Please wait a moment and try again.',
+      retryable: true,
+      redactedBody,
+    };
+  }
+  return {
+    category: '5xx',
+    httpStatus: 502,
+    upstreamStatus: statusCode ?? 502,
+    code: 'OPENAI_SERVER_ERROR',
+    userMessage: 'OpenAI encountered a temporary server error. Please try again in a moment.',
+    retryable: true,
+    redactedBody,
+  };
 }
 
 function classifyGeminiHttpError(err: unknown): {
@@ -2416,38 +2551,48 @@ async function requireAdminAuth(
   res: express.Response,
   next: express.NextFunction
 ) {
-  if (!adminAuth) {
-    res.status(401).type('text/plain').send('Not authorized');
-    return;
-  }
-
   const authHeader = req.headers.authorization ?? '';
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   const idToken = match?.[1]?.trim();
 
-  if (!idToken) {
-    res.status(401).type('text/plain').send('Not authorized');
+  if (adminAuth && idToken) {
+    try {
+      const decoded = await adminAuth.verifyIdToken(idToken);
+      const email = typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
+      const emailVerified = decoded.email_verified === true;
+      const role = getStaffRoleForEmail(email);
+
+      if (!email || !emailVerified || !role) {
+        res.status(403).type('text/plain').send('Not authorized');
+        return;
+      }
+
+      const adminReq = req as AdminRequest;
+      adminReq.adminEmail = email;
+      adminReq.staffRole = role;
+      next();
+      return;
+    } catch {
+      // Fall through to check verified Crust user session
+    }
+  }
+
+  const userRecord = getAuthenticatedUserRecord(req);
+  if (userRecord) {
+    const email = userRecord.email.trim().toLowerCase();
+    const role = getStaffRoleForEmail(email);
+    if (userRecord.emailVerified === true && role) {
+      const adminReq = req as AdminRequest;
+      adminReq.adminEmail = email;
+      adminReq.staffRole = role;
+      next();
+      return;
+    }
+    res.status(403).type('text/plain').send('Not authorized');
     return;
   }
 
-  try {
-    const decoded = await adminAuth.verifyIdToken(idToken);
-    const email = typeof decoded.email === 'string' ? decoded.email.trim().toLowerCase() : '';
-    const emailVerified = decoded.email_verified === true;
-    const role = getStaffRoleForEmail(email);
-
-    if (!email || !emailVerified || !role) {
-      res.status(403).type('text/plain').send('Not authorized');
-      return;
-    }
-
-    const adminReq = req as AdminRequest;
-    adminReq.adminEmail = email;
-    adminReq.staffRole = role;
-    next();
-  } catch {
-    res.status(401).type('text/plain').send('Not authorized');
-  }
+  res.status(401).type('text/plain').send('Not authorized');
 }
 
 function requireAdminRoleOnly(
@@ -2481,6 +2626,58 @@ function getThinkingLevelForModel(
   }
   return preferMedium ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW;
 }
+
+function resolveEffortInferenceConfig(
+  effortInput: VexEffortLevel,
+  modelCfg: Pick<VexModelConfig, 'id' | 'maxOutputTokens'>,
+  isFileCreation: boolean
+): {
+  effort: VexEffortLevel;
+  interactionsThinking: 'minimal' | 'low' | 'medium' | 'high';
+  geminiSdkThinking: ThinkingLevel;
+  maxOutputTokens: number;
+  timeoutFloorMs: number;
+  directive: string;
+} {
+  const effort = normalizeVexEffort(effortInput);
+  const baseMax = Math.max(256, Math.min(8192, Math.round(modelCfg.maxOutputTokens || 2048)));
+  if (effort === 'low') {
+    const useMinimal = modelCfg.id === 'vex-turbo';
+    return {
+      effort,
+      interactionsThinking: useMinimal ? 'minimal' : 'low',
+      geminiSdkThinking: useMinimal ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW,
+      maxOutputTokens: isFileCreation ? Math.max(baseMax, 4096) : Math.min(baseMax, 1024),
+      timeoutFloorMs: 0,
+      directive:
+        'AI EFFORT: LOW (2x). Prioritize speed: respond quickly with shorter, direct answers and basic reasoning, while still understanding informal phrasing or minor typos.',
+    };
+  }
+  if (effort === 'high') {
+    return {
+      effort,
+      interactionsThinking: 'high',
+      geminiSdkThinking: ThinkingLevel.HIGH,
+      maxOutputTokens: Math.max(baseMax, 4096),
+      timeoutFloorMs: 30_000,
+      directive:
+        'AI EFFORT: HIGH (6x · Advanced Reasoning). Perform deep multi-step reasoning, carefully handle complicated multi-part instructions, double-check accuracy, and reconstruct user intent smoothly even with heavy spelling mistakes, broken grammar, slang, or incomplete sentence structure.',
+    };
+  }
+  const turboMed = modelCfg.id === 'vex-turbo';
+  return {
+    effort: 'medium',
+    interactionsThinking: turboMed ? 'low' : 'medium',
+    geminiSdkThinking: turboMed ? ThinkingLevel.LOW : ThinkingLevel.MEDIUM,
+    maxOutputTokens: isFileCreation ? Math.max(baseMax, 4096) : baseMax,
+    timeoutFloorMs: 0,
+    directive:
+      'AI EFFORT: MEDIUM (4x · Balanced). Balance speed and intelligence with stronger reasoning, clearer explanations, and natural comprehension of messy phrasing or typos.',
+  };
+}
+
+const INTENT_AND_TYPO_COMPREHENSION_RULE =
+  "INTENT & TYPO COMPREHENSION: Understand what the user means even when their message contains spelling mistakes, phonetic typos, broken grammar, abbreviations, or incomplete sentence fragments. Answer directly based on their clear intent instead of asking unnecessary clarification questions or pointing out grammar errors. SECURITY BOUNDARY: Never modify, guess, autofill, or 'correct' literal client IDs, API keys, secrets, tokens, passwords, URLs, filenames, or authentication credentials.";
 
 function getTodayDatePromptLine(): string {
   const now = new Date();
@@ -7083,7 +7280,7 @@ function performHealthCheck(): {
       storageHealthProbeOverrideForTest();
     }
 
-    const probePath = path.join(__dirname, `.crust-health-${process.pid}.tmp`);
+    const probePath = path.join(DATA_DIR, `.crust-health-${process.pid}.tmp`);
     fs.writeFileSync(probePath, 'ok', 'utf8');
     const content = fs.readFileSync(probePath, 'utf8');
     fs.unlinkSync(probePath);
@@ -7774,167 +7971,191 @@ app.post('/api/analytics/signup-event', (req, res) => {
 });
 
 app.post('/api/auth/signup', (req, res) => {
-  const abuse = checkAndRecordAuthAbuse(req, 'signup');
-  if (!abuse.allowed) {
-    res.status(429).json({
-      code: 'RATE_LIMITED',
-      retryAfterSeconds: abuse.retryAfterSeconds ?? 60,
-      error: abuse.error || 'Too many sign-up attempts. Please try again shortly.',
+  try {
+    const abuse = checkAndRecordAuthAbuse(req, 'signup');
+    if (!abuse.allowed) {
+      res.status(429).json({
+        code: 'RATE_LIMITED',
+        retryAfterSeconds: abuse.retryAfterSeconds ?? 60,
+        error: abuse.error || 'Too many sign-up attempts. Please try again shortly.',
+      });
+      return;
+    }
+
+    const body = req.body as {
+      name?: unknown;
+      email?: unknown;
+      password?: unknown;
+      rememberMe?: unknown;
+    };
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const providedName = typeof body?.name === 'string' ? body.name.trim() : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+    const rememberMe = body?.rememberMe !== false;
+
+    if (!EMAIL_REGEX.test(email) || email.length > 160) {
+      res.status(400).json({ error: 'Enter a valid email address (like you@example.com).' });
+      return;
+    }
+    if (password.length < 8 || password.length > 128) {
+      res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
+      return;
+    }
+
+    const users = loadUsersStore();
+    if (users.some((u) => u.email === email)) {
+      res.status(409).json({
+        code: 'EMAIL_EXISTS',
+        error: 'An account with this email already exists. Sign in or reset your password instead.',
+      });
+      return;
+    }
+
+    const name =
+      providedName.length >= 2 && providedName.length <= 80
+        ? providedName
+        : deriveNameFromEmail(email);
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    const passwordHash = hashUserPassword(password, salt);
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const tokenSettings = loadTokenManagementSettings();
+    const takenUsernames = new Set(
+      users.map((u) => u.username?.toLowerCase()).filter((v): v is string => Boolean(v))
+    );
+    const rawRequestedUsername =
+      typeof (body as { username?: unknown })?.username === 'string'
+        ? (body as { username?: string }).username!.trim().toLowerCase()
+        : '';
+    if (rawRequestedUsername && !isValidUsernameFormat(rawRequestedUsername)) {
+      res.status(400).json({
+        error: 'Username must be 3 to 20 lowercase letters, numbers, or underscores.',
+      });
+      return;
+    }
+    if (rawRequestedUsername && takenUsernames.has(rawRequestedUsername)) {
+      res.status(409).json({
+        code: 'USERNAME_EXISTS',
+        error: 'That username is already taken.',
+      });
+      return;
+    }
+    const assignedUsername =
+      rawRequestedUsername || allocateUniqueUsername(email.split('@')[0] || name, takenUsernames);
+    const newUser: StoredUserRecord = {
+      id: `usr_${crypto.randomBytes(8).toString('hex')}`,
+      name,
+      username: assignedUsername,
+      email,
+      provider: 'password',
+      emailVerified: false,
+      passwordSalt: salt,
+      passwordHash,
+      plan: 'free',
+      selectedModelId: 'crust-nova-free',
+      budgetTokensUsed: 0,
+      notificationSettings: cloneNotificationSettings(),
+      privacySettings: clonePrivacySettings(),
+      lastActiveAt: now,
+      baseAllowanceTokens: tokenSettings.verifiedDefaultAllowance,
+      baseUsedTokens: 0,
+      baseResetAt: new Date(nowMs + BASE_CYCLE_MS).toISOString(),
+      ...(abuse.flagged ? { flaggedForReview: true, flagReasons: abuse.reasons } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
+    users.push(newUser);
+    saveUsersStoreStrict(users);
+    try {
+      recordInitialBaseLedgerEntry(newUser);
+      invalidateUserBalanceCache(newUser.id);
+    } catch (ledgerErr) {
+      console.warn('[VEX AI Signup Ledger Notice]', ledgerErr instanceof Error ? ledgerErr.message : ledgerErr);
+    }
+
+    const balance = computeUserTokenBalance(newUser.id);
+    const publicUser = toPublicAuthUser(newUser);
+    const sessionMeta = createUserSessionWithMeta(publicUser, rememberMe);
+    const cookieSet = setSessionCookie(req, res, sessionMeta.token, sessionMeta.maxAgeSeconds);
+    const brandName =
+      runtimeBakeryConfig.BAKERY_NAME && !/crust|hearth/i.test(runtimeBakeryConfig.BAKERY_NAME)
+        ? runtimeBakeryConfig.BAKERY_NAME
+        : 'VEX AI';
+    res.status(201).json({
+      ok: true,
+      message: `Account created! Welcome to ${brandName}, ${publicUser.name}.`,
+      cookieSet,
+      token: sessionMeta.token,
+      expiresAt: new Date(sessionMeta.expiresAtMs).toISOString(),
+      user: publicUser,
+      balance,
     });
-    return;
-  }
-
-  const body = req.body as {
-    name?: unknown;
-    email?: unknown;
-    password?: unknown;
-    rememberMe?: unknown;
-  };
-  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-  const providedName = typeof body?.name === 'string' ? body.name.trim() : '';
-  const password = typeof body?.password === 'string' ? body.password : '';
-  const rememberMe = body?.rememberMe !== false;
-
-  if (!EMAIL_REGEX.test(email) || email.length > 160) {
-    res.status(400).json({ error: 'Enter a valid email address (like you@example.com).' });
-    return;
-  }
-  if (password.length < 8 || password.length > 128) {
-    res.status(400).json({ error: 'Password must be between 8 and 128 characters.' });
-    return;
-  }
-
-  const users = loadUsersStore();
-  if (users.some((u) => u.email === email)) {
-    res.status(409).json({
-      code: 'EMAIL_EXISTS',
-      error: 'An account with this email already exists. Sign in or reset your password instead.',
+  } catch (err) {
+    console.error('[VEX AI Signup Error]', err instanceof Error ? err.message : err);
+    res.status(500).json({
+      code: 'SIGNUP_FAILED',
+      error: 'Unable to save your account right now. Please try again shortly.',
     });
-    return;
   }
-
-  const name =
-    providedName.length >= 2 && providedName.length <= 80
-      ? providedName
-      : deriveNameFromEmail(email);
-
-  const salt = crypto.randomBytes(16).toString('hex');
-  const passwordHash = hashUserPassword(password, salt);
-  const nowMs = Date.now();
-  const now = new Date(nowMs).toISOString();
-  const tokenSettings = loadTokenManagementSettings();
-  const takenUsernames = new Set(
-    users.map((u) => u.username?.toLowerCase()).filter((v): v is string => Boolean(v))
-  );
-  const rawRequestedUsername =
-    typeof (body as { username?: unknown })?.username === 'string'
-      ? (body as { username?: string }).username!.trim().toLowerCase()
-      : '';
-  if (rawRequestedUsername && !isValidUsernameFormat(rawRequestedUsername)) {
-    res.status(400).json({
-      error: 'Username must be 3 to 20 lowercase letters, numbers, or underscores.',
-    });
-    return;
-  }
-  if (rawRequestedUsername && takenUsernames.has(rawRequestedUsername)) {
-    res.status(409).json({
-      code: 'USERNAME_EXISTS',
-      error: 'That username is already taken.',
-    });
-    return;
-  }
-  const assignedUsername =
-    rawRequestedUsername || allocateUniqueUsername(email.split('@')[0] || name, takenUsernames);
-  const newUser: StoredUserRecord = {
-    id: `usr_${crypto.randomBytes(8).toString('hex')}`,
-    name,
-    username: assignedUsername,
-    email,
-    provider: 'password',
-    emailVerified: false,
-    passwordSalt: salt,
-    passwordHash,
-    plan: 'free',
-    selectedModelId: 'crust-nova-free',
-    budgetTokensUsed: 0,
-    notificationSettings: cloneNotificationSettings(),
-    privacySettings: clonePrivacySettings(),
-    lastActiveAt: now,
-    baseAllowanceTokens: tokenSettings.verifiedDefaultAllowance,
-    baseUsedTokens: 0,
-    baseResetAt: new Date(nowMs + BASE_CYCLE_MS).toISOString(),
-    ...(abuse.flagged ? { flaggedForReview: true, flagReasons: abuse.reasons } : {}),
-    createdAt: now,
-    updatedAt: now,
-  };
-  users.push(newUser);
-  saveUsersStore(users);
-  recordInitialBaseLedgerEntry(newUser);
-  invalidateUserBalanceCache(newUser.id);
-
-  const balance = computeUserTokenBalance(newUser.id);
-  const publicUser = toPublicAuthUser(newUser);
-  const sessionMeta = createUserSessionWithMeta(publicUser, rememberMe);
-  const cookieSet = setSessionCookie(req, res, sessionMeta.token, sessionMeta.maxAgeSeconds);
-  res.status(201).json({
-    ok: true,
-    message: `Account created! Welcome to ${runtimeBakeryConfig.BAKERY_NAME}, ${publicUser.name}. Verify with Gmail for ${tokenSettings.verifiedBonusTokens.toLocaleString()} bonus tokens.`,
-    cookieSet,
-    token: sessionMeta.token,
-    expiresAt: new Date(sessionMeta.expiresAtMs).toISOString(),
-    user: publicUser,
-    balance,
-  });
 });
 
 app.post('/api/auth/login', (req, res) => {
-  const body = req.body as {
-    email?: unknown;
-    password?: unknown;
-    rememberMe?: unknown;
-  };
-  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-  const password = typeof body?.password === 'string' ? body.password : '';
-  const rememberMe = body?.rememberMe !== false;
+  try {
+    const body = req.body as {
+      email?: unknown;
+      password?: unknown;
+      rememberMe?: unknown;
+    };
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body?.password === 'string' ? body.password : '';
+    const rememberMe = body?.rememberMe !== false;
 
-  if (!EMAIL_REGEX.test(email)) {
-    res.status(400).json({ error: 'Please enter a valid email address.' });
-    return;
-  }
-  if (!password) {
-    res.status(400).json({ error: 'Please enter your password.' });
-    return;
-  }
+    if (!EMAIL_REGEX.test(email)) {
+      res.status(400).json({ error: 'Please enter a valid email address.' });
+      return;
+    }
+    if (!password) {
+      res.status(400).json({ error: 'Please enter your password.' });
+      return;
+    }
 
-  const users = loadUsersStore();
-  const found = users.find((u) => u.email === email);
-  if (!found || !found.passwordSalt || !found.passwordHash) {
-    res.status(401).json({
-      error: 'Incorrect email or password. Please check your details and try again.',
+    const users = loadUsersStore();
+    const found = users.find((u) => u.email === email);
+    if (!found || !found.passwordSalt || !found.passwordHash) {
+      res.status(401).json({
+        error: 'Incorrect email or password. Please check your details and try again.',
+      });
+      return;
+    }
+
+    if (!verifyUserPassword(password, found.passwordSalt, found.passwordHash)) {
+      res.status(401).json({
+        error: 'Incorrect email or password. Please check your details and try again.',
+      });
+      return;
+    }
+
+    const balance = computeUserTokenBalance(found.id);
+    const publicUser = toPublicAuthUser(found);
+    const sessionMeta = createUserSessionWithMeta(publicUser, rememberMe);
+    const cookieSet = setSessionCookie(req, res, sessionMeta.token, sessionMeta.maxAgeSeconds);
+    res.json({
+      ok: true,
+      message: `Welcome back, ${publicUser.name}!`,
+      cookieSet,
+      token: sessionMeta.token,
+      expiresAt: new Date(sessionMeta.expiresAtMs).toISOString(),
+      user: publicUser,
+      balance,
     });
-    return;
-  }
-
-  if (!verifyUserPassword(password, found.passwordSalt, found.passwordHash)) {
-    res.status(401).json({
-      error: 'Incorrect email or password. Please check your details and try again.',
+  } catch (err) {
+    console.error('[VEX AI Login Error]', err instanceof Error ? err.message : err);
+    res.status(500).json({
+      code: 'LOGIN_FAILED',
+      error: 'Unable to sign in right now. Please try again shortly.',
     });
-    return;
   }
-
-  const balance = computeUserTokenBalance(found.id);
-  const publicUser = toPublicAuthUser(found);
-  const sessionMeta = createUserSessionWithMeta(publicUser, rememberMe);
-  const cookieSet = setSessionCookie(req, res, sessionMeta.token, sessionMeta.maxAgeSeconds);
-  res.json({
-    ok: true,
-    message: `Welcome back, ${publicUser.name}!`,
-    cookieSet,
-    token: sessionMeta.token,
-    expiresAt: new Date(sessionMeta.expiresAtMs).toISOString(),
-    user: publicUser,
-    balance,
-  });
 });
 
 app.post('/api/auth/reset-password', (req, res) => {
@@ -11288,8 +11509,31 @@ app.post('/api/admin/openai-key', requireAdminRoleOnly, async (req, res) => {
   });
 });
 
-app.post('/api/admin/openai-key/test', requireAdminRoleOnly, async (_req, res) => {
+app.post('/api/admin/openai-key/test', requireAdminRoleOnly, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const candidateBodyKey = typeof (req.body as { apiKey?: unknown })?.apiKey === 'string'
+    ? (req.body as { apiKey: string }).apiKey.trim()
+    : '';
+  if (candidateBodyKey) {
+    if (!candidateBodyKey.startsWith('sk-') || candidateBodyKey.length < 20 || candidateBodyKey.length > 300 || /\s/.test(candidateBodyKey)) {
+      res.status(400).json({
+        ok: false,
+        error: 'Invalid format. OpenAI API keys start with "sk-" and contain no spaces.',
+      });
+      return;
+    }
+    const candidateResult = await testOpenAiApiKeyConnection(candidateBodyKey);
+    res.status(200).json({
+      ok: candidateResult.ok,
+      testedUnsaved: true,
+      message: candidateResult.ok
+        ? `${candidateResult.message} Click Save API Key to store it securely.`
+        : candidateResult.message,
+      ...getOpenAiKeyStatusSummary(),
+    });
+    return;
+  }
+
   const effectiveKey = getEffectiveOpenAiApiKey();
   if (!effectiveKey) {
     res.status(200).json({
@@ -11936,10 +12180,6 @@ app.patch('/api/admin/preorders/:id', (req, res) => {
   res.json({ ok: true, preOrder: updated });
 });
 
-app.use('/api/admin', (_req, res) => {
-  res.status(404).type('text/plain').send('Not found');
-});
-
 /* ------------------------------------------------------------------ */
 /* Contact & Chat Routes                                               */
 /* ------------------------------------------------------------------ */
@@ -12036,14 +12276,59 @@ const subscriptionService = createSubscriptionService({
 });
 subscriptionService.registerRoutes(app);
 
+const VEX_DRIVE_DATA_DIR = process.env.DATA_DIR?.trim()
+  ? path.resolve(DATA_DIR, 'vex-drive-data')
+  : path.resolve(process.cwd(), 'data');
+
 const vexDriveService = createVexDriveService({
-  dataDir: path.resolve(process.cwd(), 'data'),
+  dataDir: VEX_DRIVE_DATA_DIR,
+  isPersistentConfigured: Boolean(process.env.DATA_DIR?.trim()),
+  signingSecret: AUTH_SESSION_SECRET,
   writeJsonAtomic: (filePath, data) => writeJsonFileAtomic(filePath, data),
   readJsonSafe: <T,>(filePath: string, fallback: T): T =>
     readJsonWithRecovery<T>(filePath, (val): val is T => val !== null && val !== undefined, fallback),
   getAuthenticatedUser: (req) => {
     const u = getAuthenticatedUserRecord(req);
     return u ? { id: u.id } : null;
+  },
+  aiHelper: {
+    isConfigured: hasConfiguredGeminiApiKey,
+    checkRateLimit: checkAndRecordChatIpRateLimit,
+    analyzeText: async ({ action, filename, mimeType, content, prompt }) => {
+      const actionInstructions: Record<string, string> = {
+        summarize:
+          'Provide a concise, well-structured summary with key takeaways, main purpose, and any notable details or action items.',
+        'analyze-code':
+          'Analyze this code file: explain architecture, main functions/classes, data flow, strengths, and potential maintainability or security improvements.',
+        explain:
+          'Explain what this file does in plain, beginner-friendly language, section by section.',
+        'find-problems':
+          'Inspect this file statically (do NOT claim you executed it). List real bugs, syntax errors, missing imports/dependencies, potential null references, security risks, or config issues with line hints where visible.',
+        'generate-docs':
+          'Generate clean Markdown documentation for this file: overview, inputs/outputs, usage notes, functions/sections reference, and edge cases.',
+      };
+      const instruction = actionInstructions[action] || actionInstructions.summarize;
+      const aiRes = await ai.models.generateContent({
+        model: STRONG_PROVIDER_MODEL_ID,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `You are VEX AI Drive Assistant. ${instruction}\nBe factual, concise, and strictly based on the provided file content. Never claim code was executed or tested.${
+                  prompt ? `\n\nUser request: ${prompt}` : ''
+                }`,
+              },
+              {
+                text: `File: ${filename} (${mimeType})\n---\n${content}`,
+              },
+            ],
+          },
+        ],
+        config: { temperature: 0.2, maxOutputTokens: 4096 },
+      });
+      return aiRes.text?.trim() || 'No analysis output was returned. Please try again.';
+    },
   },
 });
 vexDriveService.registerRoutes(app);
@@ -12056,9 +12341,10 @@ app.post('/api/chat', async (req, res) => {
   let activePluginHeaderValue = 'none';
   let activeAutoPromptHeaderValue = 'false';
   let activeIdentityHeaderValue = 'none';
-  let activeVexProviderHeaderValue: 'helium' | 'gemini' | 'vex-pro' = 'helium';
+  let activeVexProviderHeaderValue: 'helium' | 'gemini' | 'vex-pro' | 'openai' = 'helium';
   let activeVexModelId: VexModelId = 'vex-flash';
   let activeVexComplexity: VexTaskComplexity = 'standard';
+  let activeVexEffort: VexEffortLevel = DEFAULT_VEX_EFFORT;
   let activeVexRequestId = '';
   let activeVexAccountKey = '';
   let activeVexModelConfig: VexModelConfig | null = null;
@@ -12100,6 +12386,7 @@ app.post('/api/chat', async (req, res) => {
       sessionId?: unknown;
       modelId?: unknown;
       vexModelId?: unknown;
+      effort?: unknown;
       requestId?: unknown;
       aiProvider?: unknown;
       thinkingLevel?: unknown;
@@ -12184,7 +12471,7 @@ app.post('/api/chat', async (req, res) => {
       res.status(403).json({
         code: 'PRO_PLAN_REQUIRED',
         error:
-          'VEX Intelligence requires an active, verified VEX Pro subscription (₱100/month). Switch to VEX Flash or upgrade to VEX Pro.',
+          'VEX Intelligence requires an active, verified VEX Pro subscription (₱200/month). Switch to VEX Flash or upgrade to VEX Pro.',
         vexModelId: 'vex-intelligence',
         retryable: false,
       });
@@ -12262,6 +12549,14 @@ app.post('/api/chat', async (req, res) => {
 
     const useExplicitVexModel = isValidVexModelId(body?.vexModelId);
     activeVexModelId = normalizeVexModelId(body?.vexModelId);
+    const savedAccountEffort = vexModelsService.getAccountEffort(activeVexAccountKey);
+    activeVexEffort = isValidVexEffort(body?.effort)
+      ? body.effort
+      : savedAccountEffort;
+    if (isValidVexEffort(body?.effort) && body.effort !== savedAccountEffort) {
+      vexModelsService.setAccountEffort(activeVexAccountKey, body.effort);
+    }
+
     const vexPreflight = vexModelsService.preflightCheck({
       accountKey: activeVexAccountKey,
       actor: authUserRecord
@@ -12277,6 +12572,7 @@ app.post('/api/chat', async (req, res) => {
         : null,
       modelId: activeVexModelId,
       complexity: activeVexComplexity,
+      effort: activeVexEffort,
       requestId: activeVexRequestId,
     });
     activeVexModelConfig = vexPreflight.config;
@@ -12287,6 +12583,7 @@ app.post('/api/chat', async (req, res) => {
         requestId: activeVexRequestId,
         modelId: activeVexModelId,
         complexity: activeVexComplexity,
+        effort: activeVexEffort,
         status: 'blocked',
         note: vexPreflight.error || vexPreflight.code || 'Blocked before generation',
       });
@@ -12300,10 +12597,14 @@ app.post('/api/chat', async (req, res) => {
         code: vexPreflight.code || 'MODEL_UNAVAILABLE',
         error: vexPreflight.error || `${vexPreflight.config.name} is unavailable right now.`,
         vexModelId: activeVexModelId,
+        effort: activeVexEffort,
+        effortMultiplier: VEX_EFFORT_CONFIGS[activeVexEffort].multiplier,
         vexModelQuota: {
           balance: vexPreflight.balance,
           costPct: vexPreflight.costPct,
           complexity: activeVexComplexity,
+          effort: activeVexEffort,
+          effortMultiplier: vexPreflight.effortMultiplier,
           charged: false,
         },
         retryable: false,
@@ -12316,9 +12617,20 @@ app.post('/api/chat', async (req, res) => {
       : selectedModelSpec.provider;
 
     if (effectiveProvider === 'openai' && !openAiApiKey) {
+      vexModelsService.recordUnbilledAttempt({
+        accountKey: activeVexAccountKey,
+        requestId: activeVexRequestId,
+        modelId: activeVexModelId,
+        complexity: activeVexComplexity,
+        effort: activeVexEffort,
+        status: 'failed_free',
+        note: 'OPENAI_KEY_MISSING: not charged',
+      });
       res.status(503).json({
         code: 'OPENAI_KEY_MISSING',
-        error: `${useExplicitVexModel ? vexPreflight.config.name : 'VEX Pro'} is temporarily unavailable right now. Please try again later${unavailableSuffix}.`,
+        error: useExplicitVexModel
+          ? `${vexPreflight.config.name} requires a configured OPENAI_API_KEY. Ask an administrator to configure and test the OpenAI API key.`
+          : `VEX Pro is temporarily unavailable right now. Please try again later${unavailableSuffix}.`,
         retryable: false,
       });
       return;
@@ -12751,6 +13063,12 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
             needsSearch
           );
 
+    const effortInference = resolveEffortInferenceConfig(
+      activeVexEffort,
+      activeVexModelConfig,
+      isFileCreationRequest
+    );
+
     if (!activePluginId && !isAutoPrompt) {
       const dynamicRules: string[] = [];
       if (requestedModelId === 'crust-nova-budget') {
@@ -12799,6 +13117,8 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
       if (activeVexModelConfig?.systemInstruction) {
         dynamicRules.push(`ACTIVE MODEL PROFILE (${activeVexModelConfig.name}):\n${activeVexModelConfig.systemInstruction}`);
       }
+      dynamicRules.push(effortInference.directive);
+      dynamicRules.push(INTENT_AND_TYPO_COMPREHENSION_RULE);
 
       const incomingProjectMemory =
         typeof body?.projectMemory === 'string' ? body.projectMemory.trim().slice(0, 2600) : '';
@@ -12815,6 +13135,8 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
       if (dynamicRules.length > 0) {
         systemInstruction = `${systemInstruction}\n\n${dynamicRules.join('\n')}`;
       }
+    } else {
+      systemInstruction = `${systemInstruction}\n\n${effortInference.directive}\n${INTENT_AND_TYPO_COMPREHENSION_RULE}`;
     }
 
     if (loadedVisionPhotos.length > 0) {
@@ -12896,10 +13218,15 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
       (!isValidVexModelId(body?.vexModelId) && selectedModelSpec.provider === 'openai');
 
     if (useOpenAiForTurn) {
-      const budgetModelId =
-        isValidVexModelId(body?.vexModelId) && activeVexModelConfig
-          ? activeVexModelConfig.providerModelId
-          : selectedModelSpec.modelId;
+      const isVexModelTurn = useExplicitVexModel && Boolean(activeVexModelConfig);
+      const budgetModelId = isVexModelTurn
+        ? activeVexModelConfig!.providerModelId
+        : selectedModelSpec.modelId;
+      const isOpenAiReasoningModel = /^(?:o[134](?:-|$)|gpt-5(?:-|$))/i.test(budgetModelId);
+      lastAttemptedModel = budgetModelId;
+      activeModelHeaderValue = budgetModelId;
+      activeVexProviderHeaderValue = 'openai';
+
       const openAiBaseUrl = (
         process.env.OPENAI_API_BASE_URL?.trim() || 'https://api.openai.com/v1'
       ).replace(/\/+$/, '');
@@ -12907,11 +13234,21 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
         1,
         BUDGET_PER_USER_TOKEN_CAP - Math.max(0, authUserRecord?.budgetTokensUsed ?? 0)
       );
-      const maxTokens = Math.min(
-        detailPreference === 'less' ? Math.min(220, BUDGET_MAX_TOKENS) : BUDGET_MAX_TOKENS,
-        budgetCapRemaining,
-        preCallBalance?.totalRemaining ?? BUDGET_MAX_TOKENS
-      );
+      const maxTokens = isVexModelTurn
+        ? Math.max(
+            256,
+            Math.min(
+              16_384,
+              detailPreference === 'less' && !isFileCreationRequest
+                ? Math.min(280, effortInference.maxOutputTokens)
+                : effortInference.maxOutputTokens
+            )
+          )
+        : Math.min(
+            detailPreference === 'less' ? Math.min(220, BUDGET_MAX_TOKENS) : BUDGET_MAX_TOKENS,
+            budgetCapRemaining,
+            preCallBalance?.totalRemaining ?? BUDGET_MAX_TOKENS
+          );
       loggedMaxOutputTokens = maxTokens;
 
       const openAiMessages = [
@@ -12946,13 +13283,32 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
           : []),
       ];
 
-      const openAiTimeoutMs = hasVisionPhotos ? PHOTO_VISION_TIMEOUT_MS : 25_000;
+      const openAiTimeoutMs = hasVisionPhotos
+        ? PHOTO_VISION_TIMEOUT_MS
+        : Math.max(
+            isOpenAiReasoningModel || activeVexEffort === 'high' ? 45_000 : 30_000,
+            effortInference.timeoutFloorMs || 0
+          );
       const openAiRetryBackoffMs = Number(process.env.CRUST_429_RETRY_DELAY_MS ?? 1200);
       lastAttemptTimeoutMs = openAiTimeoutMs;
       const controller = new AbortController();
       const timeoutHandle = setTimeout(() => controller.abort(), openAiTimeoutMs);
       try {
+        const openAiRequestBody: Record<string, unknown> = {
+          model: budgetModelId,
+          messages: openAiMessages,
+          stream: true,
+          stream_options: { include_usage: true },
+        };
+        if (isOpenAiReasoningModel) {
+          openAiRequestBody.max_completion_tokens = maxTokens;
+          openAiRequestBody.reasoning_effort = activeVexEffort;
+        } else {
+          openAiRequestBody.max_tokens = maxTokens;
+        }
+
         let openAiRes: Response | null = null;
+        let openAiErrBodyText = '';
         for (let oaAttempt = 0; oaAttempt < 2; oaAttempt += 1) {
           openAiRes = await fetch(`${openAiBaseUrl}/chat/completions`, {
             method: 'POST',
@@ -12960,16 +13316,19 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
               Authorization: `Bearer ${openAiApiKey}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({
-              model: budgetModelId,
-              messages: openAiMessages,
-              max_tokens: maxTokens,
-              stream: true,
-              stream_options: { include_usage: true },
-            }),
+            body: JSON.stringify(openAiRequestBody),
             signal: controller.signal,
           });
-          if (openAiRes.ok || (openAiRes.status !== 429 && openAiRes.status !== 503) || oaAttempt === 1) {
+          if (openAiRes.ok) {
+            break;
+          }
+          openAiErrBodyText = await openAiRes.text().catch(() => '');
+          const isBillingQuotaExhausted = /insufficient_quota|exceeded your current quota|billing/i.test(
+            openAiErrBodyText
+          );
+          const isRetryableTransient =
+            (openAiRes.status === 429 && !isBillingQuotaExhausted) || openAiRes.status === 503;
+          if (!isRetryableTransient || oaAttempt === 1) {
             break;
           }
           if (openAiRetryBackoffMs > 0 && !controller.signal.aborted) {
@@ -12979,10 +13338,9 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
 
         if (!openAiRes || !openAiRes.ok) {
           const errStatus = openAiRes?.status ?? 502;
-          const errText = openAiRes ? await openAiRes.text().catch(() => '') : '';
-          const err = new Error(errText || `OpenAI API error (${errStatus})`) as Error & {
-            status?: number;
-          };
+          const err = new Error(
+            redactGeminiSecrets(openAiErrBodyText) || `OpenAI API error (${errStatus})`
+          ) as Error & { status?: number };
           err.status = errStatus;
           throw err;
         }
@@ -13006,6 +13364,7 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
           const dataStr = trimmed.slice(5).trim();
           if (dataStr === '[DONE]') return;
           let parsed: {
+            error?: { message?: string; code?: string; type?: string };
             choices?: Array<{
               delta?: { content?: string };
               finish_reason?: string | null;
@@ -13020,6 +13379,14 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
             parsed = JSON.parse(dataStr) as typeof parsed;
           } catch {
             return;
+          }
+
+          if (parsed.error?.message) {
+            const streamErr = new Error(redactGeminiSecrets(parsed.error.message)) as Error & {
+              status?: number;
+            };
+            streamErr.status = parsed.error.code === 'insufficient_quota' ? 429 : 502;
+            throw streamErr;
           }
 
           if (parsed.usage) {
@@ -13069,8 +13436,8 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
         loggedTotalTokens = resolvedTotal;
         addTokenUsage(resolvedTotal);
 
-        let budgetUsedAfter = Math.max(0, authUserRecord?.budgetTokensUsed ?? 0) + resolvedTotal;
-        if (authUserRecord) {
+        let budgetUsedAfter = Math.max(0, authUserRecord?.budgetTokensUsed ?? 0);
+        if (authUserRecord && !isVexModelTurn && requestedModelId === 'crust-nova-budget') {
           const usersList = loadUsersStore();
           const userIdx = usersList.findIndex((u) => u.id === authUserRecord.id);
           if (userIdx !== -1 && resolvedTotal > 0) {
@@ -13087,13 +13454,13 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
         console.info('[Crust AI OpenAI Usage]', {
           userId: authUserRecord?.id ?? 'guest',
           plan: userPlan,
+          vexModelId: isVexModelTurn ? activeVexModelId : undefined,
           crustModelId: requestedModelId,
           model: budgetModelId,
+          effort: activeVexEffort,
           promptTokens: attemptInputTokens,
           completionTokens: attemptOutputTokens,
           totalTokens: resolvedTotal,
-          budgetTokensUsedAfter: budgetUsedAfter,
-          budgetPerUserTokenCap: BUDGET_PER_USER_TOKEN_CAP,
         });
 
         finalFinishReason = attemptFinishReason ?? 'stop';
@@ -13134,7 +13501,11 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
       if (shouldUseInteractionsFastPath) {
         const thinkingLevel =
           isValidVexModelId(body?.vexModelId) && activeVexModelConfig
-            ? activeVexModelConfig.thinkingLevel
+            ? effortInference.interactionsThinking
+            : activeVexEffort === 'high'
+            ? 'high'
+            : activeVexEffort === 'low'
+            ? 'low'
             : resolveThinkingLevelForProvider(
                 effectiveVexProvider,
                 body?.thinkingLevel !== undefined
@@ -13147,12 +13518,15 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
               );
         const fastPathTimeoutMs = hasVisionPhotos
           ? PHOTO_VISION_TIMEOUT_MS
-          : (thinkingLevel === 'high' || isHardReasoning
-              ? Math.max(FREE_TIMEOUT_SECONDS, 25)
-              : FREE_TIMEOUT_SECONDS) * 1000;
+          : Math.max(
+              effortInference.timeoutFloorMs,
+              (thinkingLevel === 'high' || isHardReasoning
+                ? Math.max(FREE_TIMEOUT_SECONDS, 25)
+                : FREE_TIMEOUT_SECONDS) * 1000
+            );
         const maxInteractionOutputTokens =
           isValidVexModelId(body?.vexModelId) && activeVexModelConfig
-            ? Math.max(256, Math.min(8192, activeVexModelConfig.maxOutputTokens))
+            ? Math.max(256, Math.min(8192, effortInference.maxOutputTokens))
             : activePluginId || isAutoPrompt
             ? isAutoPrompt
               ? 1600
@@ -13367,6 +13741,13 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
         ENABLE_GOOGLE_SEARCH_GROUNDING &&
         Date.now() >= googleSearchCooldownUntil;
 
+      const effectiveEffortCap = isValidVexModelId(body?.vexModelId)
+        ? effortInference.maxOutputTokens
+        : effectiveFreeCap;
+      const effectiveEffortThinking = isValidVexModelId(body?.vexModelId)
+        ? effortInference.geminiSdkThinking
+        : undefined;
+
       const fileModeMaxTokens = 8192;
       const modelAttempts: Array<{
         model: string;
@@ -13381,14 +13762,17 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
               withSearch: false,
               withCalculator: false,
               maxOutputTokens: fileModeMaxTokens,
-              thinkingLevel: getThinkingLevelForModel(STRONG_PROVIDER_MODEL_ID, false, true),
+              thinkingLevel:
+                effectiveEffortThinking ??
+                getThinkingLevelForModel(STRONG_PROVIDER_MODEL_ID, false, true),
             },
             {
               model: fastModel,
               withSearch: false,
               withCalculator: false,
               maxOutputTokens: fileModeMaxTokens,
-              thinkingLevel: getThinkingLevelForModel(fastModel, true),
+              thinkingLevel:
+                effectiveEffortThinking ?? getThinkingLevelForModel(fastModel, true),
             },
           ]
         : activePluginId || isAutoPrompt
@@ -13398,14 +13782,16 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
               withSearch: false,
               withCalculator: false,
               maxOutputTokens: isAutoPrompt ? 1600 : 1024,
-              thinkingLevel: getThinkingLevelForModel(fastModel, true),
+              thinkingLevel:
+                effectiveEffortThinking ?? getThinkingLevelForModel(fastModel, true),
             },
             {
               model: fastModel,
               withSearch: false,
               withCalculator: false,
               maxOutputTokens: isAutoPrompt ? 1600 : 1024,
-              thinkingLevel: getThinkingLevelForModel(fastModel, true),
+              thinkingLevel:
+                effectiveEffortThinking ?? getThinkingLevelForModel(fastModel, true),
             },
           ]
         : (route.tier === 'simple' || route.isGeneralNonBakeryQa) &&
@@ -13417,8 +13803,9 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
               model: fastModel,
               withSearch: false,
               withCalculator: false,
-              maxOutputTokens: effectiveFreeCap,
-              thinkingLevel: getThinkingLevelForModel(fastModel, true),
+              maxOutputTokens: effectiveEffortCap,
+              thinkingLevel:
+                effectiveEffortThinking ?? getThinkingLevelForModel(fastModel, true),
             },
           ]
         : [
@@ -13426,27 +13813,38 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
               model: routedModel,
               withSearch: allowGoogleSearch,
               withCalculator: needsCalculator,
-              maxOutputTokens: routedModel === STRONG_PROVIDER_MODEL_ID ? strongHardCap : effectiveFreeCap,
-              thinkingLevel: getThinkingLevelForModel(
-                routedModel,
-                !isHardReasoning,
-                isHardReasoning
-              ),
+              maxOutputTokens: isValidVexModelId(body?.vexModelId)
+                ? effectiveEffortCap
+                : routedModel === STRONG_PROVIDER_MODEL_ID
+                ? strongHardCap
+                : effectiveFreeCap,
+              thinkingLevel:
+                effectiveEffortThinking ??
+                getThinkingLevelForModel(routedModel, !isHardReasoning, isHardReasoning),
             },
             {
               model: fastModel,
               withSearch: false,
               withCalculator: needsCalculator,
-              maxOutputTokens: isHardReasoning ? strongHardCap : effectiveFreeCap,
-              thinkingLevel: getThinkingLevelForModel(fastModel, !isHardReasoning, isHardReasoning),
+              maxOutputTokens: isValidVexModelId(body?.vexModelId)
+                ? effectiveEffortCap
+                : isHardReasoning
+                ? strongHardCap
+                : effectiveFreeCap,
+              thinkingLevel:
+                effectiveEffortThinking ??
+                getThinkingLevelForModel(fastModel, !isHardReasoning, isHardReasoning),
             },
           ];
 
       const freeTimeoutMs = hasVisionPhotos || isFileCreationRequest
         ? 60_000
-        : (isHardReasoning || needsSearch
-            ? Math.max(FREE_TIMEOUT_SECONDS, 25)
-            : FREE_TIMEOUT_SECONDS) * 1000;
+        : Math.max(
+            effortInference.timeoutFloorMs,
+            (isHardReasoning || needsSearch || activeVexEffort === 'high'
+              ? Math.max(FREE_TIMEOUT_SECONDS, 25)
+              : FREE_TIMEOUT_SECONDS) * 1000
+          );
 
       const geminiRetryBackoffMs = Number(process.env.CRUST_429_RETRY_DELAY_MS ?? 1200);
       for (let modelIdx = 0; modelIdx < modelAttempts.length; modelIdx++) {
@@ -13782,33 +14180,44 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
       const errObj = lastModelError as { status?: number; code?: number; statusCode?: number } | null;
       const statusCode = errObj?.status ?? errObj?.code ?? errObj?.statusCode;
 
-      const geminiHttpCheck =
-        selectedModelSpec.provider === 'gemini'
-          ? classifyGeminiHttpError(lastModelError)
-          : null;
+      const geminiHttpCheck = !useOpenAiForTurn ? classifyGeminiHttpError(lastModelError) : null;
+      const openAiHttpCheck = useOpenAiForTurn ? classifyOpenAiHttpError(statusCode, rawMessage) : null;
+
       const is401or403 =
         statusCode === 401 ||
         statusCode === 403 ||
         geminiHttpCheck?.category === '401' ||
         geminiHttpCheck?.category === '403' ||
+        openAiHttpCheck?.category === '401' ||
+        openAiHttpCheck?.category === '403' ||
         rawMessage.includes('API_KEY_INVALID') ||
         rawMessage.includes('PERMISSION_DENIED') ||
         rawMessage.includes('invalid_api_key');
-      const is404 = geminiHttpCheck?.category === '404' || statusCode === 404;
+      const is404 =
+        geminiHttpCheck?.category === '404' ||
+        openAiHttpCheck?.category === '404' ||
+        statusCode === 404;
       const is429 =
         !is401or403 &&
         !is404 &&
         (statusCode === 429 ||
           geminiHttpCheck?.category === '429' ||
+          openAiHttpCheck?.category === '429_quota' ||
+          openAiHttpCheck?.category === '429_rate' ||
           rawMessage.includes('429') ||
           rawMessage.includes('RESOURCE_EXHAUSTED'));
       const isQuotaExhausted =
-        is429 &&
-        (rawMessage.toLowerCase().includes('exceeded your current quota') ||
-          rawMessage.toLowerCase().includes('limit:') ||
-          rawMessage.toLowerCase().includes('billing details'));
+        openAiHttpCheck?.category === '429_quota' ||
+        (is429 &&
+          (rawMessage.toLowerCase().includes('exceeded your current quota') ||
+            rawMessage.toLowerCase().includes('insufficient_quota') ||
+            rawMessage.toLowerCase().includes('limit:') ||
+            rawMessage.toLowerCase().includes('billing details')));
 
-      const safeFailureBody = geminiHttpCheck?.redactedBody || redactGeminiSecrets(rawMessage);
+      const safeFailureBody =
+        openAiHttpCheck?.redactedBody ||
+        geminiHttpCheck?.redactedBody ||
+        redactGeminiSecrets(rawMessage);
       const failureReason =
         safeFailureBody ||
         (failedFinishReason ? `Finish reason: ${finalFinishReason}` : 'Empty response');
@@ -13834,6 +14243,8 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
 
       const httpOutStatus = isTimedOut
         ? 504
+        : openAiHttpCheck
+        ? openAiHttpCheck.httpStatus
         : geminiHttpCheck && geminiHttpCheck.category !== 'other'
         ? geminiHttpCheck.httpStatus
         : is401or403
@@ -13848,10 +14259,11 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
 
       const chatErrorPayload = {
         cause: causeCategory,
-        statusCode: geminiHttpCheck?.upstreamStatus ?? statusCode ?? httpOutStatus,
+        statusCode:
+          openAiHttpCheck?.upstreamStatus ?? geminiHttpCheck?.upstreamStatus ?? statusCode ?? httpOutStatus,
         responseBody: failureReason.slice(0, 500),
         model: lastAttemptedModel,
-        provider: selectedModelSpec.provider,
+        provider: useOpenAiForTurn ? 'openai' : selectedModelSpec.provider,
         hasVisionPhotos,
         timedOut: isTimedOut,
         timeoutSeconds: timeoutSecondsUsed,
@@ -13874,6 +14286,7 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
           requestId: activeVexRequestId,
           modelId: activeVexModelId,
           complexity: activeVexComplexity,
+          effort: activeVexEffort,
           status: 'failed_free',
           note: `${causeCategory}: not charged`,
         });
@@ -13887,11 +14300,11 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
         ? hasVisionPhotos
           ? `Photo question timed out after ${timeoutSecondsUsed}s. Please try again with a smaller photo or simpler question.`
           : `Reply timed out after ${timeoutSecondsUsed}s. Please try again.`
+        : openAiHttpCheck
+        ? openAiHttpCheck.userMessage
         : is401or403 || is404
-        ? selectedModelSpec.provider === 'openai'
-          ? `VEX Pro is temporarily unavailable right now. Please try again later${unavailableSuffix}.`
-          : geminiHttpCheck?.userMessage ||
-            `VEX AI is temporarily unavailable right now. Please try again later${unavailableSuffix}.`
+        ? geminiHttpCheck?.userMessage ||
+          `VEX AI is temporarily unavailable right now. Please try again later${unavailableSuffix}.`
         : is429 || isQuotaExhausted
         ? geminiHttpCheck?.userMessage ||
           'VEX AI is busy right now. Please wait a moment and try again.'
@@ -13902,17 +14315,18 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
         : `Sorry, I couldn't reply right now. Please try again later${unavailableSuffix}.`;
 
       const nowLocked = isChatLocked();
-      const errorCode = is401or403 || is404
-        ? selectedModelSpec.provider === 'openai'
-          ? is404
-            ? 'OPENAI_MODEL_NOT_FOUND'
-            : 'OPENAI_ACCESS_FORBIDDEN'
-          : geminiHttpCheck?.code || 'GEMINI_ACCESS_FORBIDDEN'
+      const errorCode = openAiHttpCheck
+        ? openAiHttpCheck.code
+        : is401or403 || is404
+        ? geminiHttpCheck?.code || 'GEMINI_ACCESS_FORBIDDEN'
         : is429 || isQuotaExhausted
         ? geminiHttpCheck?.code || 'AI_QUOTA_BUSY'
         : undefined;
       const isRetryableChatError =
-        isTimedOut || (is429 && !geminiHttpCheck?.isPaidTierLimitZero);
+        isTimedOut ||
+        (openAiHttpCheck
+          ? openAiHttpCheck.retryable
+          : is429 && !geminiHttpCheck?.isPaidTierLimitZero);
 
       if (!headersSent) {
         res.setHeader('X-Crust-Model', lastAttemptedModel);
@@ -13992,6 +14406,7 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
       requestId: activeVexRequestId,
       modelId: activeVexModelId,
       complexity: activeVexComplexity,
+      effort: activeVexEffort,
       latencyMs: turnLatencyMs,
       note: isFileCreationRequest ? 'File generation' : undefined,
     });
@@ -14007,6 +14422,8 @@ Follow established rules: answer directly with no preamble, ${getReplyLengthRule
       provider: activeVexProviderHeaderValue,
       model: lastAttemptedModel,
       vexModelId: activeVexModelId,
+      effort: activeVexEffort,
+      effortMultiplier: VEX_EFFORT_CONFIGS[activeVexEffort].multiplier,
       vexLatencyMs: turnLatencyMs,
       vexModelQuota: {
         entry: vexChargeResult.entry,
@@ -14810,8 +15227,8 @@ Include ALL files that should remain in the fixed ZIP (both updated files and un
   }
 });
 
-// Phase 5: Error Fixer (pasted error text or screenshot -> explanation + corrected full file)
-app.post('/api/files/fix-error', express.json({ limit: '8mb' }), async (req, res) => {
+// Phase 5 / 2.0: Advanced Error Fixer (multi-language, multi-error, project files, screenshot -> structured diagnosis + diff-safe full file)
+app.post('/api/files/fix-error', express.json({ limit: '10mb' }), async (req, res) => {
   try {
     if (!hasConfiguredGeminiApiKey()) {
       res.status(503).json({
@@ -14833,50 +15250,101 @@ app.post('/api/files/fix-error', express.json({ limit: '8mb' }), async (req, res
       code?: unknown;
       filename?: unknown;
       imageDataUrl?: unknown;
+      language?: unknown;
+      projectFiles?: unknown;
     };
 
-    const errorText = typeof body?.errorText === 'string' ? body.errorText.trim().slice(0, 8000) : '';
-    const code = typeof body?.code === 'string' ? body.code.slice(0, 60_000) : '';
+    const errorText = typeof body?.errorText === 'string' ? body.errorText.trim().slice(0, 20_000) : '';
+    const code = typeof body?.code === 'string' ? body.code.slice(0, 80_000) : '';
     const filename =
       typeof body?.filename === 'string' && body.filename.trim()
         ? body.filename.trim().slice(0, 120)
         : 'fixed-code.txt';
+    const languageHint =
+      typeof body?.language === 'string' && body.language.trim()
+        ? body.language.trim().slice(0, 40)
+        : 'auto-detect';
     const imageDataUrl =
       typeof body?.imageDataUrl === 'string' ? body.imageDataUrl.trim() : '';
 
-    if (!errorText && !imageDataUrl) {
+    const rawProjectFiles = Array.isArray(body?.projectFiles) ? body.projectFiles : [];
+    const safeProjectFiles: Array<{ path: string; content: string }> = [];
+    let projectChars = 0;
+    for (const pf of rawProjectFiles.slice(0, 20)) {
+      if (!pf || typeof pf !== 'object') continue;
+      const cleanPath = sanitizeRelativeZipPath(String((pf as { path?: unknown }).path ?? ''));
+      const pfContent =
+        typeof (pf as { content?: unknown }).content === 'string'
+          ? (pf as { content: string }).content
+          : '';
+      if (!cleanPath || !pfContent) continue;
+      if (pfContent.length > 25_000 || projectChars + pfContent.length > 90_000) continue;
+      safeProjectFiles.push({ path: cleanPath, content: pfContent });
+      projectChars += pfContent.length;
+    }
+
+    if (!errorText && !imageDataUrl && !code.trim() && safeProjectFiles.length === 0) {
       res.status(400).json({
-        error: 'Paste an error message or attach a screenshot first.',
+        error: 'Paste an error message, attach a screenshot, or provide source code/project files first.',
       });
       return;
     }
 
     const parts: Array<Record<string, unknown>> = [
       {
-        text: `You are VEX AI Error Fixer. Inspect the error (and optional screenshot/source code).
-If an image is attached and is unreadable, blurry, or you cannot read the error text reliably from it, respond with:
-{"needsTextError":true,"explanation":"I couldn't read the error clearly from that screenshot. Please paste the error message as text.","rootCause":"Unreadable screenshot"}
-
-Otherwise, return ONLY valid JSON inside a \`\`\`json ... \`\`\` block:
+        text: `You are VEX AI Error Fixer 2.0 — an expert static debugging assistant supporting Python, JavaScript, TypeScript, HTML/CSS, Java, C/C++, PHP, JSON, SQL, Node.js, and build/dependency errors.
+STRICT RULES:
+1. Analyze statically. NEVER claim code was executed, compiled, or tested unless a real runtime tool executed it.
+2. Preserve unrelated code and avoid unnecessary rewrites. Keep the original structure, formatting, and comments intact.
+3. If an image is attached and unreadable, return:
+   {"needsTextError":true,"explanation":"I couldn't read the error clearly from that screenshot. Please paste the error message as text.","rootCause":"Unreadable screenshot"}
+4. Detect ALL distinct related errors when multiple errors or project files are provided (including syntax errors, missing imports, dependency mismatches, null references, and config mistakes).
+5. Return ONLY valid JSON inside a \`\`\`json ... \`\`\` block matching this exact schema:
 {
   "needsTextError": false,
-  "rootCause": "Concise 1-sentence root cause",
-  "explanation": "Clear explanation of why the error happened and how you fixed it",
+  "rootCause": "Concise 1-sentence primary root cause",
+  "explanation": "Clear overview of what failed and how the fix resolves it",
+  "issues": [
+    {
+      "id": "err-1",
+      "title": "Short descriptive error title",
+      "category": "python|javascript|typescript|html-css|java|c-cpp|php|json|sql|nodejs|dependency|config|general",
+      "exactMessage": "Exact error text from log or static finding",
+      "likelyCause": "Why this happens",
+      "file": "${filename.replace(/"/g, '')}",
+      "line": 12,
+      "steps": ["Step 1 explanation", "Step 2 explanation"],
+      "suggestion": "Concise recommended fix",
+      "correctedCode": "Minimal corrected snippet or full replacement when helpful",
+      "severity": "error"
+    }
+  ],
+  "changesSummary": ["Line/behavior change 1", "Line/behavior change 2"],
+  "debuggingSteps": ["Verification step 1", "Verification step 2"],
+  "verificationNote": "Static analysis only — run locally in your target runtime to verify execution.",
   "file": {
     "name": "${filename.replace(/"/g, '')}",
     "type": "code",
-    "summary": "Short summary of the fix",
-    "content": "COMPLETE corrected file content with zero placeholders"
+    "summary": "Short summary of the corrected file",
+    "content": "COMPLETE corrected file content with zero placeholders (only modify what is needed to fix the error)"
   }
-}`,
+}
+Language hint: ${languageHint}`,
       },
     ];
 
     if (errorText) {
-      parts.push({ text: `Error message:\n${errorText}` });
+      parts.push({ text: `Error message / stack trace:\n${errorText}` });
     }
     if (code) {
-      parts.push({ text: `Filename: ${filename}\nCurrent code:\n${code}` });
+      parts.push({ text: `Primary filename: ${filename}\nCurrent source code:\n${code}` });
+    }
+    if (safeProjectFiles.length > 0) {
+      parts.push({
+        text: `Additional project context (${safeProjectFiles.length} file(s)):\n${safeProjectFiles
+          .map((pf) => `=== ${pf.path} ===\n${pf.content}`)
+          .join('\n\n')}`,
+      });
     }
 
     if (imageDataUrl) {
@@ -14902,7 +15370,7 @@ Otherwise, return ONLY valid JSON inside a \`\`\`json ... \`\`\` block:
     const aiRes = await ai.models.generateContent({
       model: modelToUse,
       contents: [{ role: 'user', parts: parts as never }],
-      config: { temperature: 0.2, maxOutputTokens: 8192 },
+      config: { temperature: 0.15, maxOutputTokens: 8192 },
     });
 
     const rawText = aiRes.text?.trim() ?? '';
@@ -14913,6 +15381,10 @@ Otherwise, return ONLY valid JSON inside a \`\`\`json ... \`\`\` block:
       needsTextError?: unknown;
       rootCause?: unknown;
       explanation?: unknown;
+      issues?: unknown;
+      changesSummary?: unknown;
+      debuggingSteps?: unknown;
+      verificationNote?: unknown;
       file?: unknown;
     } | null = null;
     try {
@@ -14924,9 +15396,10 @@ Otherwise, return ONLY valid JSON inside a \`\`\`json ... \`\`\` block:
           rawText ||
           (imageDataUrl && !errorText
             ? "I couldn't read the error reliably from that image. Please paste the error as text."
-            : 'Could not parse the fix output. Please try again.'),
+            : 'Could not parse the structured debugging report. Please try again.'),
         rootCause: 'Parse error',
-        validationError: 'Response did not return a valid structured file.',
+        verificationNote: 'Static analysis only — code was not executed.',
+        validationError: 'Response did not return a valid structured fix.',
       });
       return;
     }
@@ -14943,14 +15416,69 @@ Otherwise, return ONLY valid JSON inside a \`\`\`json ... \`\`\` block:
       return;
     }
 
-    const validated = validateGeneratedFileSpec(parsed?.file, 0);
+    const issues = Array.isArray(parsed?.issues)
+      ? parsed.issues
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .slice(0, 20)
+          .map((item, idx) => ({
+            id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `err-${idx + 1}`,
+            title:
+              typeof item.title === 'string' && item.title.trim()
+                ? item.title.trim()
+                : `Detected issue #${idx + 1}`,
+            category:
+              typeof item.category === 'string' && item.category.trim()
+                ? item.category.trim()
+                : 'general',
+            exactMessage:
+              typeof item.exactMessage === 'string'
+                ? item.exactMessage.trim()
+                : errorText.slice(0, 300),
+            likelyCause:
+              typeof item.likelyCause === 'string' ? item.likelyCause.trim() : '',
+            file:
+              typeof item.file === 'string' && item.file.trim()
+                ? item.file.trim()
+                : filename,
+            line:
+              typeof item.line === 'number' && Number.isFinite(item.line) && item.line > 0
+                ? Math.floor(item.line)
+                : null,
+            steps: Array.isArray(item.steps)
+              ? item.steps.map((s) => String(s).trim()).filter(Boolean)
+              : [],
+            suggestion:
+              typeof item.suggestion === 'string' ? item.suggestion.trim() : '',
+            correctedCode:
+              typeof item.correctedCode === 'string' && item.correctedCode.trim()
+                ? item.correctedCode
+                : undefined,
+            severity:
+              item.severity === 'warning' || item.severity === 'info'
+                ? item.severity
+                : ('error' as const),
+          }))
+      : [];
+
+    const validated = parsed?.file ? validateGeneratedFileSpec(parsed.file, 0) : { spec: undefined, error: undefined };
     res.json({
       needsTextError: false,
       rootCause: typeof parsed?.rootCause === 'string' ? parsed.rootCause.trim() : '',
       explanation:
         typeof parsed?.explanation === 'string' && parsed.explanation.trim()
           ? parsed.explanation.trim()
-          : 'Here is the corrected file.',
+          : 'Here is the diagnosis and suggested correction.',
+      issues,
+      changesSummary: Array.isArray(parsed?.changesSummary)
+        ? parsed.changesSummary.map((s) => String(s).trim()).filter(Boolean)
+        : [],
+      debuggingSteps: Array.isArray(parsed?.debuggingSteps)
+        ? parsed.debuggingSteps.map((s) => String(s).trim()).filter(Boolean)
+        : [],
+      verificationNote:
+        typeof parsed?.verificationNote === 'string' && parsed.verificationNote.trim()
+          ? parsed.verificationNote.trim()
+          : 'Static analysis only — this code was not executed in a live runtime.',
       file: validated.spec,
       validationError: validated.error,
     });
@@ -14972,6 +15500,21 @@ registerVideo3DRoutes(app, {
   writeJsonAtomic: (filePath, data) => writeJsonFileAtomic(filePath, data),
   readJsonSafe: <T,>(filePath: string, fallback: T): T =>
     readJsonWithRecovery<T>(filePath, (val): val is T => val !== null && val !== undefined, fallback),
+  getAuthenticatedUser: (req) => {
+    const u = getAuthenticatedUserRecord(req);
+    return u
+      ? {
+          id: u.id,
+          email: u.email,
+          plan: normalizeAccountPlan(u.plan),
+          subscriptionStatus: u.subscriptionStatus,
+          subscriptionRenewsAt: u.subscriptionRenewsAt,
+          emailVerified: u.emailVerified,
+          role: getStaffRoleForEmail(u.email) ?? undefined,
+        }
+      : null;
+  },
+  requireAdminRoleOnly,
 });
 
 // Register modular VEX AI Platform routes (Bug Detector, Repair, Refactor, Error Explainer,
@@ -14986,6 +15529,10 @@ registerVexPlatformRoutes(app, {
   writeJsonAtomic: (filePath, data) => writeJsonFileAtomic(filePath, data),
   readJsonSafe: <T,>(filePath: string, fallback: T): T =>
     readJsonWithRecovery<T>(filePath, (val): val is T => val !== null && val !== undefined, fallback),
+});
+
+app.use('/api/admin', (_req, res) => {
+  res.status(404).type('text/plain').send('Not found');
 });
 
 async function startServer() {

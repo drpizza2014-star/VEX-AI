@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AssistantView } from './components/AssistantView.tsx';
+import { type DraftCommand } from './components/ChatComposer.tsx';
 import { AuthModal, type AuthModalMode } from './components/AuthModal.tsx';
 import { ConfirmationSheet } from './components/ConfirmationSheet.tsx';
 import {
@@ -11,7 +12,6 @@ import {
 import { DownloadApkView } from './components/DownloadApkView.tsx';
 import { FriendsView } from './components/FriendsView.tsx';
 import { HostedAccessNotice } from './components/HostedAccessNotice.tsx';
-import { MobileBottomNav } from './components/MobileBottomNav.tsx';
 import { SettingsView } from './components/SettingsView.tsx';
 import { TopNav } from './components/TopNav.tsx';
 import { VexCodeView } from './components/VexCodeView.tsx';
@@ -21,9 +21,13 @@ import { MyFilesView } from './components/MyFilesView.tsx';
 import { Video3DView } from './components/Video3DView.tsx';
 import { VexWorkspaceHubView } from './components/VexWorkspaceHubView.tsx';
 import { VexProView } from './components/VexProView.tsx';
+import { useKeyboardViewport } from './hooks/useKeyboardViewport.ts';
 import {
+  DEFAULT_VEX_EFFORT,
   hasProModelAccess,
+  normalizeVexEffort,
   normalizeVexModelId,
+  type VexEffortLevel,
   type VexModelBalance,
   type VexModelId,
   type VexModelsPublicState,
@@ -226,7 +230,7 @@ const INITIAL_THREADS: ChatThread[] = [
         id: 'm4',
         role: 'assistant',
         content:
-          'Layer depth using subtle dark-gray surfaces (#09090B canvas, #111113 cards, #27272A hairline borders) rather than harsh shadows, reserve pure white for primary actions and headings, and keep secondary text around #A1A1AA for crisp contrast.',
+          'Layer depth using subtle dark-gray surfaces (#141413 canvas, #1B1B19 cards, #27272A hairline borders) rather than harsh shadows, reserve pure white for primary actions and headings, and keep secondary text around #A1A1AA for crisp contrast.',
         timestamp: 'Yesterday',
       },
     ],
@@ -270,6 +274,7 @@ function loadInitialThreads(persistAcrossSessions = false): ChatThread[] {
 function CrustWorkspace() {
   const { effectiveMotion } = useSettings();
   const isFullMotion = effectiveMotion === 'full';
+  const keyboardViewport = useKeyboardViewport();
 
   const isInitialDownloadRoute =
     typeof window !== 'undefined' &&
@@ -306,7 +311,15 @@ function CrustWorkspace() {
   );
   const [threads, setThreads] = useState<ChatThread[]>(() => loadInitialThreads(false));
   const [activeThreadId, setActiveThreadId] = useState<string>(() => INITIAL_THREADS[0].id);
-  const [draft, setDraft] = useState('');
+  const draftMirrorRef = useRef('');
+  const [draftCommand, setDraftCommand] = useState<DraftCommand>({ text: '', seq: 0 });
+  const pushDraftCommand = useCallback((text: string) => {
+    draftMirrorRef.current = text;
+    setDraftCommand((prev) => ({ text, seq: prev.seq + 1 }));
+  }, []);
+  const handleDraftMirror = useCallback((value: string) => {
+    draftMirrorRef.current = value;
+  }, []);
   const [isLoading, setIsLoading] = useState(false);
   const inFlightRequestRef = useRef(false);
   const activeChatAbortRef = useRef<AbortController | null>(null);
@@ -355,6 +368,13 @@ function CrustWorkspace() {
       return saved === 'vex-turbo' ? 'vex-flash' : saved;
     } catch {
       return 'vex-flash';
+    }
+  });
+  const [activeVexEffort, setActiveVexEffort] = useState<VexEffortLevel>(() => {
+    try {
+      return normalizeVexEffort(window.localStorage.getItem('vex-active-effort-v1'));
+    } catch {
+      return DEFAULT_VEX_EFFORT;
     }
   });
   const [vexModelsState, setVexModelsState] = useState<VexModelsPublicState | null>(null);
@@ -426,6 +446,15 @@ function CrustWorkspace() {
       const data = (await res.json()) as VexModelsPublicState;
       if (data && Array.isArray(data.models) && data.balances) {
         setVexModelsState(data);
+        if (data.selectedEffort) {
+          const syncedEffort = normalizeVexEffort(data.selectedEffort);
+          setActiveVexEffort(syncedEffort);
+          try {
+            window.localStorage.setItem('vex-active-effort-v1', syncedEffort);
+          } catch {
+            // ignore storage errors
+          }
+        }
         if (!data.hasProAccess) {
           setActiveVexModelId((current) => {
             const currentCfg = data.models.find((m) => m.id === current);
@@ -445,6 +474,59 @@ function CrustWorkspace() {
       // Keep previous state gracefully
     }
   }, [authToken, getOrCreateVexClientId]);
+
+  const handleSelectVexEffort = useCallback(
+    async (nextEffort: VexEffortLevel) => {
+      const normalized = normalizeVexEffort(nextEffort);
+      setActiveVexEffort(normalized);
+      try {
+        window.localStorage.setItem('vex-active-effort-v1', normalized);
+      } catch {
+        // ignore storage errors
+      }
+      setVexModelsState((prev) =>
+        prev
+          ? {
+              ...prev,
+              selectedEffort: normalized,
+            }
+          : prev
+      );
+      try {
+        const res = await fetch(apiUrl('/api/vex-models/effort'), {
+          method: 'PUT',
+          credentials: 'include',
+          headers: crustAuthHeaders({
+            'Content-Type': 'application/json',
+            'x-vex-client-id': getOrCreateVexClientId(),
+            ...(authTokenRef.current ? { Authorization: `Bearer ${authTokenRef.current}` } : {}),
+          }),
+          body: JSON.stringify({ effort: normalized }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          selectedEffort?: VexEffortLevel;
+          state?: VexModelsPublicState;
+        } | null;
+        if (data?.state) {
+          setVexModelsState(data.state);
+          if (data.state.selectedEffort) {
+            const persisted = normalizeVexEffort(data.state.selectedEffort);
+            setActiveVexEffort(persisted);
+            try {
+              window.localStorage.setItem('vex-active-effort-v1', persisted);
+            } catch {
+              // ignore storage errors
+            }
+          }
+        }
+      } catch {
+        // Keep optimistic selection locally; backend also accepts effort on /api/chat
+      }
+    },
+    [getOrCreateVexClientId]
+  );
 
   useEffect(() => {
     void refreshVexModelsState();
@@ -995,7 +1077,7 @@ function CrustWorkspace() {
     setThreads([fresh]);
     setActiveThreadId(fresh.id);
     setPendingConfirmation(null);
-    setDraft('');
+    pushDraftCommand('');
     try {
       window.localStorage.removeItem(THREADS_LOCAL_KEY);
       window.sessionStorage.removeItem(THREADS_SESSION_KEY);
@@ -1189,6 +1271,7 @@ function CrustWorkspace() {
                 sessionId: threadId,
                 modelId: selectedModelId,
                 vexModelId: activeVexModelId,
+                effort: activeVexEffort,
                 requestId: turnRequestId,
                 ...(selectedModelId !== 'crust-nova-budget'
                   ? {
@@ -1236,6 +1319,9 @@ function CrustWorkspace() {
               emptyResponse?: boolean;
               chatLocked?: boolean;
               balance?: TokenBalanceInfo;
+              vexModelQuota?: {
+                balance?: VexModelBalance;
+              };
               sources?: SourceLink[];
               actionConfirmation?: ActionConfirmation;
               safetyEscalation?: SafetyEscalation;
@@ -1257,6 +1343,20 @@ function CrustWorkspace() {
             }
             if (data.balance) {
               setTokenBalance(data.balance);
+            }
+            if (data.vexModelQuota?.balance) {
+              const updatedBalance = data.vexModelQuota.balance;
+              setVexModelsState((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      balances: {
+                        ...prev.balances,
+                        [updatedBalance.modelId]: updatedBalance,
+                      },
+                    }
+                  : prev
+              );
             }
 
             const isSessionAuthExpired =
@@ -1884,7 +1984,7 @@ function CrustWorkspace() {
           isNew: true,
         },
       ]);
-      setDraft('');
+      pushDraftCommand('');
       handleSelectTab('video-3d');
       return;
     }
@@ -1900,7 +2000,7 @@ function CrustWorkspace() {
           isNew: true,
         },
       ]);
-      setDraft('');
+      pushDraftCommand('');
       return;
     }
 
@@ -1916,14 +2016,14 @@ function CrustWorkspace() {
           isNew: true,
         };
         updateThreadMessages(targetThreadId, (prev) => [...prev, fastAssistantMsg]);
-        setDraft('');
+        pushDraftCommand('');
         return;
       }
     }
 
     const succeeded = await callChatApi(targetThreadId, updated);
     if (succeeded) {
-      setDraft('');
+      pushDraftCommand('');
     }
     syncNotifications();
   };
@@ -1938,63 +2038,9 @@ function CrustWorkspace() {
     updateThreadMessages(targetThreadId, () => cleaned);
     const lastUserMessage = [...cleaned].reverse().find((m) => m.role === 'user');
     const succeeded = await callChatApi(targetThreadId, cleaned);
-    if (succeeded && lastUserMessage && draft.trim() === lastUserMessage.content.trim()) {
-      setDraft('');
+    if (succeeded && lastUserMessage && draftMirrorRef.current.trim() === lastUserMessage.content.trim()) {
+      pushDraftCommand('');
     }
-    syncNotifications();
-  };
-
-  const handleEditAndResendMessage = async (
-    messageId: string,
-    nextContent: string
-  ): Promise<void> => {
-    if (isLoading || inFlightRequestRef.current || bakeryConfig.chatLocked) return;
-    if (tokenBalance && tokenBalance.totalRemaining <= 0) return;
-    const trimmed = nextContent.trim();
-    if (!trimmed) return;
-
-    const targetThreadId = activeThread.id;
-    const cleaned = activeMessages.filter((m) => !m.isError);
-    const idx = cleaned.findIndex((m) => m.id === messageId && m.role === 'user');
-    if (idx === -1) return;
-
-    const truncated = cleaned.slice(0, idx + 1).map((m, i) =>
-      i === idx
-        ? {
-            ...m,
-            content: trimmed,
-            timestamp: formatNow(),
-            isNew: true,
-          }
-        : m
-    );
-    updateThreadMessages(targetThreadId, () => truncated, trimmed);
-    await callChatApi(targetThreadId, truncated);
-    syncNotifications();
-  };
-
-  const handleRegenerateMessage = async (assistantMessageId: string): Promise<void> => {
-    if (isLoading || inFlightRequestRef.current || bakeryConfig.chatLocked) return;
-    if (tokenBalance && tokenBalance.totalRemaining <= 0) return;
-
-    const targetThreadId = activeThread.id;
-    const cleaned = activeMessages.filter((m) => !m.isError);
-    const aiIdx = cleaned.findIndex((m) => m.id === assistantMessageId);
-    if (aiIdx === -1) return;
-
-    // Roll back to the user turn that preceded this assistant reply
-    let lastUserIdx = -1;
-    for (let i = aiIdx - 1; i >= 0; i--) {
-      if (cleaned[i].role === 'user') {
-        lastUserIdx = i;
-        break;
-      }
-    }
-    if (lastUserIdx === -1) return;
-
-    const truncated = cleaned.slice(0, lastUserIdx + 1);
-    updateThreadMessages(targetThreadId, () => truncated);
-    await callChatApi(targetThreadId, truncated);
     syncNotifications();
   };
 
@@ -2085,16 +2131,29 @@ function CrustWorkspace() {
       ? SPRING_NAVIGATION
       : REDUCED_MOTION_TRANSITION;
 
+  const isFixedViewportTab =
+    activeTab === 'assistant' ||
+    activeTab === 'code' ||
+    activeTab === 'my-files' ||
+    activeTab === 'workspace' ||
+    activeTab === 'html-studio' ||
+    activeTab === 'video-3d';
+
   return (
     <div
-      className={`app-shell bg-white dark:bg-[#09090B] text-zinc-950 dark:text-zinc-50 ${
-        activeTab === 'assistant' ||
-        activeTab === 'code' ||
-        activeTab === 'my-files' ||
-        activeTab === 'workspace' ||
-        activeTab === 'video-3d'
-          ? 'h-dvh flex flex-col overflow-hidden'
-          : ''
+      style={
+        isFixedViewportTab && keyboardViewport.constrainedHeight !== null
+          ? {
+              height: `${keyboardViewport.constrainedHeight}px`,
+              transform:
+                keyboardViewport.viewportOffsetTop > 0
+                  ? `translate3d(0, ${keyboardViewport.viewportOffsetTop}px, 0)`
+                  : undefined,
+            }
+          : undefined
+      }
+      className={`app-shell bg-white dark:bg-[#141413] text-zinc-950 dark:text-zinc-50 ${
+        isFixedViewportTab ? 'h-dvh flex flex-col overflow-hidden' : ''
       }`}
     >
       {!isOnline && (
@@ -2108,7 +2167,7 @@ function CrustWorkspace() {
       <HostedAccessNotice visible={Boolean(cookieIssueReason)} reason={cookieIssueReason} />
       {apiLoadError && (
         <div role="alert" className="shrink-0 app-container pt-[max(env(safe-area-inset-top,0px),0.75rem)] pb-2">
-          <div className="rounded-2xl border border-red-500/30 bg-zinc-50 dark:bg-[#111113] px-4 py-3.5 space-y-3 text-base sm:text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-2xl border border-red-500/30 bg-zinc-50 dark:bg-[#1B1B19] px-4 py-3.5 space-y-3 text-base sm:text-sm text-red-600 dark:text-red-400">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="font-medium leading-snug">{apiLoadError}</span>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2123,7 +2182,7 @@ function CrustWorkspace() {
                   href={getBrowserLaunchUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#18181B] text-[#09090B] dark:text-[#FAFAFA] text-sm font-semibold inline-flex items-center justify-center hover:opacity-90"
+                  className="min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#18181B] text-[#141413] dark:text-[#FAFAFA] text-sm font-semibold inline-flex items-center justify-center hover:opacity-90"
                 >
                   Open in browser
                 </a>
@@ -2131,7 +2190,7 @@ function CrustWorkspace() {
                   type="button"
                   aria-expanded={showApiLoadDetails}
                   onClick={() => setShowApiLoadDetails((prev) => !prev)}
-                  className="min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#18181B] text-[#09090B] dark:text-[#FAFAFA] text-sm font-semibold cursor-pointer hover:opacity-90"
+                  className="min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#18181B] text-[#141413] dark:text-[#FAFAFA] text-sm font-semibold cursor-pointer hover:opacity-90"
                 >
                   Details
                 </button>
@@ -2155,7 +2214,7 @@ function CrustWorkspace() {
                     rows={5}
                     aria-label="Error details"
                     value={detailsText}
-                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#18181B] px-3 py-2 text-xs font-mono leading-relaxed text-[#09090B] dark:text-[#FAFAFA] resize-y focus:outline-none"
+                    className="w-full rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#18181B] px-3 py-2 text-xs font-mono leading-relaxed text-[#141413] dark:text-[#FAFAFA] resize-y focus:outline-none"
                   />
                   <button
                     type="button"
@@ -2166,7 +2225,7 @@ function CrustWorkspace() {
                         window.setTimeout(() => setCopiedApiLoadDetails(false), 2000);
                       });
                     }}
-                    className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#18181B] text-[#09090B] dark:text-[#FAFAFA] text-xs font-semibold cursor-pointer hover:opacity-90"
+                    className="min-h-[40px] px-3.5 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#18181B] text-[#141413] dark:text-[#FAFAFA] text-xs font-semibold cursor-pointer hover:opacity-90"
                   >
                     {copiedApiLoadDetails ? 'Copied' : 'Copy'}
                   </button>
@@ -2201,8 +2260,10 @@ function CrustWorkspace() {
               modelSelectionError={modelSelectionError}
               onSelectModel={(modelId) => void handleSelectModel(modelId)}
               activeVexModelId={activeVexModelId}
+              activeVexEffort={activeVexEffort}
               vexModelsState={vexModelsState}
               onSelectVexModel={handleSelectVexModel}
+              onSelectVexEffort={(effort) => void handleSelectVexEffort(effort)}
               onRefreshVexModelsState={(nextState) => {
                 if (nextState) setVexModelsState(nextState);
                 else void refreshVexModelsState();
@@ -2213,8 +2274,9 @@ function CrustWorkspace() {
               threads={threads}
               activeThreadId={activeThread.id}
               messages={activeMessages}
-              draft={draft}
-              onDraftChange={setDraft}
+              initialDraft={draftMirrorRef.current}
+              draftCommand={draftCommand}
+              onDraftMirror={handleDraftMirror}
               isLoading={isLoading}
               onSelectThread={(id) => setActiveThreadId(id)}
               onNewThread={handleNewThread}
@@ -2224,10 +2286,7 @@ function CrustWorkspace() {
               onSendMessage={(text) => void handleSendMessage(text)}
               onStopGeneration={handleStopGeneration}
               onRetryLastMessage={() => void handleRetryLastMessage()}
-              onEditAndResendMessage={(msgId, nextText) =>
-                void handleEditAndResendMessage(msgId, nextText)
-              }
-              onRegenerateMessage={(msgId) => void handleRegenerateMessage(msgId)}
+              isKeyboardOpen={keyboardViewport.isKeyboardOpen}
               onNavigate={handleSelectTab}
               onConfigUpdated={(next) => setBakeryConfig(next)}
               onOpenContactForm={() => {
@@ -2275,9 +2334,10 @@ function CrustWorkspace() {
               activeTab === 'code' ||
               activeTab === 'video-3d' ||
               activeTab === 'workspace' ||
+              activeTab === 'html-studio' ||
               activeTab === 'my-files'
-                ? 'flex-1 min-h-0 flex flex-col overflow-hidden pb-[calc(64px+env(safe-area-inset-bottom,0px))] md:pb-0'
-                : 'flex flex-col min-h-dvh pb-28 md:pb-8'
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+                : 'flex flex-col min-h-dvh pb-[max(1rem,env(safe-area-inset-bottom,0px))] md:pb-8'
             }
           >
             <TopNav
@@ -2291,6 +2351,7 @@ function CrustWorkspace() {
                 activeTab === 'code' ||
                 activeTab === 'video-3d' ||
                 activeTab === 'workspace' ||
+                activeTab === 'html-studio' ||
                 activeTab === 'my-files'
                   ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
                   : 'flex-1 pt-2 sm:pt-4'
@@ -2330,7 +2391,7 @@ function CrustWorkspace() {
                     <VexWorkspaceHubView
                       authToken={authToken}
                       onResumeProjectInChat={(project) => {
-                        setDraft(`Resume project "${project.name}". Let's continue with our next pending task.`);
+                        pushDraftCommand(`Resume project "${project.name}". Let's continue with our next pending task.`);
                         handleSelectTab('assistant');
                       }}
                     />
@@ -2356,8 +2417,11 @@ function CrustWorkspace() {
                   )}
                   {activeTab === 'video-3d' && (
                     <Video3DView
+                      currentUser={currentUser}
                       authToken={authToken}
                       initialPrompt={video3dInitialPrompt}
+                      onOpenProPage={() => handleSelectTab('vex-pro')}
+                      onOpenAuth={(mode) => openAuthModal(mode ?? 'signup')}
                     />
                   )}
                   {activeTab === 'html-studio' && <VexHtmlStudioView />}
@@ -2397,17 +2461,13 @@ function CrustWorkspace() {
                       threadCount={threads.length}
                       messageCount={threads.reduce((acc, t) => acc + t.messages.length, 0)}
                       onClearAllThreads={handleClearAllThreads}
+                      isAdmin={Boolean(vexModelsState?.isAdmin)}
+                      onOpenAiUpdated={() => void refreshVexModelsState()}
                     />
                   )}
                 </motion.div>
               </AnimatePresence>
             </div>
-            <MobileBottomNav
-              activeTab={activeTab}
-              onNavigate={handleSelectTab}
-              onNewChat={handleNewThread}
-              onOpenHistory={() => setOpenHistorySignal((n) => n + 1)}
-            />
           </motion.div>
         )}
       </AnimatePresence>

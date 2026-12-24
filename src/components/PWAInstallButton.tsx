@@ -137,7 +137,7 @@ export function PWAInstallButton({
               >
                 {copiedLink ? (
                   <>
-                    <Check className="w-4 h-4 shrink-0 text-[#166A35]" aria-hidden="true" />
+                    <Check className="w-4 h-4 shrink-0 text-[#D97757]" aria-hidden="true" />
                     <span>Link copied</span>
                   </>
                 ) : (

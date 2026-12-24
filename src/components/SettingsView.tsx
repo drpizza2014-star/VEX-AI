@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { LiveStatusBadge } from './LiveStatusBadge.tsx';
+import { OpenAiKeyManagerCard } from './OpenAiKeyManagerCard.tsx';
 import { getCrustModelOption, hasPlanAccess } from '../config/bakeryConfig.ts';
 import { APP_VERSION, APP_VERSION_CODE } from '../config/appVersion.ts';
 import {
@@ -97,6 +98,8 @@ interface SettingsViewProps {
   threadCount?: number;
   messageCount?: number;
   onClearAllThreads?: () => void;
+  isAdmin?: boolean;
+  onOpenAiUpdated?: () => void;
 }
 
 const APPEARANCE_OPTIONS: Array<{ id: AppearanceMode; label: string }> = [
@@ -140,6 +143,8 @@ export function SettingsView({
   threadCount = 0,
   messageCount = 0,
   onClearAllThreads,
+  isAdmin = false,
+  onOpenAiUpdated,
 }: SettingsViewProps) {
   const {
     settings,
@@ -383,7 +388,7 @@ export function SettingsView({
   return (
     <main className="app-container pt-4 pb-28 md:pb-12 space-y-6">
       <div className="md:max-w-[68ch]">
-        <h1 className="font-display text-2xl sm:text-3xl font-semibold leading-[1.25] tracking-tight text-[#09090B] dark:text-[#FAFAFA] [text-wrap:balance]">
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold leading-[1.25] tracking-tight text-[#141413] dark:text-[#FAFAFA] [text-wrap:balance]">
           Settings
         </h1>
         <p className="mt-1.5 text-base md:text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA]">
@@ -400,11 +405,11 @@ export function SettingsView({
           Account &amp; Token Balance
         </h2>
 
-        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
+        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
           {!currentUser ? (
             <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="min-w-0 w-full sm:w-auto sm:flex-1 space-y-1">
-                <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+                <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                   Create a free account to chat.
                 </div>
                 <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] md:max-w-[60ch]">
@@ -416,7 +421,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => onOpenAuth('login')}
-                    className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] text-sm font-medium text-[#09090B] dark:text-[#FAFAFA] cursor-pointer whitespace-nowrap"
+                    className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] text-sm font-medium text-[#141413] dark:text-[#FAFAFA] cursor-pointer whitespace-nowrap"
                   >
                     Sign in
                   </button>
@@ -437,7 +442,7 @@ export function SettingsView({
             <>
               <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0 w-full sm:w-auto sm:flex-1">
-                  <div className="text-base font-medium text-[#09090B] dark:text-[#FAFAFA] truncate">
+                  <div className="text-base font-medium text-[#141413] dark:text-[#FAFAFA] truncate">
                     {currentUser.name}
                   </div>
                   <div className="text-sm text-[#52525B] dark:text-[#A1A1AA] truncate">
@@ -448,7 +453,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={onSignOut}
-                    className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] text-sm font-medium text-[#09090B] dark:text-[#FAFAFA] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] text-sm font-medium text-[#141413] dark:text-[#FAFAFA] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                   >
                     <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Sign out</span>
@@ -459,22 +464,22 @@ export function SettingsView({
               {tokenBalance && (
                 <div className="p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-base md:text-sm font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                    <div className="flex items-center gap-2 text-base md:text-sm font-medium text-[#141413] dark:text-[#FAFAFA]">
                       <Coins className="w-4 h-4 text-[var(--accent-text)] shrink-0" aria-hidden="true" />
                       <span>Remaining balance</span>
                     </div>
-                    <span className="font-mono text-lg font-semibold tabular-nums text-[#09090B] dark:text-[#FAFAFA]">
+                    <span className="font-mono text-lg font-semibold tabular-nums text-[#141413] dark:text-[#FAFAFA]">
                       {formatTokenCount(tokenBalance.totalRemaining)} tokens
                     </span>
                   </div>
 
                   <div className="grid sm:grid-cols-2 gap-3 text-sm">
-                    <div className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] p-4 space-y-1">
+                    <div className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] p-4 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                        <span className="font-semibold text-[#141413] dark:text-[#FAFAFA]">
                           Verified Gmail bonus
                         </span>
-                        <span className="font-mono font-semibold tabular-nums text-[#09090B] dark:text-[#FAFAFA]">
+                        <span className="font-mono font-semibold tabular-nums text-[#141413] dark:text-[#FAFAFA]">
                           {formatTokenCount(tokenBalance.bonusRemaining)}
                           {tokenBalance.bonusTotal > 0
                             ? ` / ${formatTokenCount(tokenBalance.bonusTotal)}`
@@ -494,12 +499,12 @@ export function SettingsView({
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] p-4 space-y-1">
+                    <div className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] p-4 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                        <span className="font-semibold text-[#141413] dark:text-[#FAFAFA]">
                           Base allowance
                         </span>
-                        <span className="font-mono font-semibold tabular-nums text-[#09090B] dark:text-[#FAFAFA]">
+                        <span className="font-mono font-semibold tabular-nums text-[#141413] dark:text-[#FAFAFA]">
                           {formatTokenCount(tokenBalance.baseRemaining)} / {formatTokenCount(tokenBalance.baseTotal)}
                         </span>
                       </div>
@@ -510,9 +515,9 @@ export function SettingsView({
                   </div>
 
                   {((tokenBalance.hourlyRemaining ?? 0) > 0 || tokenBalance.hourlyExpiresAt || HOURLY_GRANT_ENABLED) && (
-                    <div className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] p-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <div className="rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] p-4 flex flex-wrap items-center justify-between gap-2 text-sm">
                       <div className="space-y-0.5">
-                        <div className="font-semibold text-[#09090B] dark:text-[#FAFAFA] inline-flex items-center gap-1.5">
+                        <div className="font-semibold text-[#141413] dark:text-[#FAFAFA] inline-flex items-center gap-1.5">
                           <Clock className="w-4 h-4 text-[var(--accent-text)]" aria-hidden="true" />
                           <span>Hourly token grant</span>
                         </div>
@@ -522,7 +527,7 @@ export function SettingsView({
                             : 'No active hourly grant right now.'}
                         </p>
                       </div>
-                      <span className="font-mono font-semibold tabular-nums text-[#09090B] dark:text-[#FAFAFA]">
+                      <span className="font-mono font-semibold tabular-nums text-[#141413] dark:text-[#FAFAFA]">
                         {formatTokenCount(tokenBalance.hourlyRemaining ?? 0)} tokens
                       </span>
                     </div>
@@ -549,12 +554,12 @@ export function SettingsView({
                   <div className="flex-1 min-w-0 sm:min-w-[200px]">
                     <label
                       htmlFor="settings-username-input"
-                      className="block text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA] mb-1.5"
+                      className="block text-sm font-semibold text-[#141413] dark:text-[#FAFAFA] mb-1.5"
                     >
                       Username (for Friends &amp; Direct Messages)
                     </label>
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 flex items-center rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] px-4">
+                      <div className="flex-1 flex items-center rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] px-4">
                         <span className="text-base md:text-sm font-mono text-[#52525B] dark:text-[#A1A1AA] mr-1">@</span>
                         <input
                           id="settings-username-input"
@@ -562,14 +567,14 @@ export function SettingsView({
                           maxLength={20}
                           value={usernameInput}
                           onChange={(e) => setUsernameInput(e.target.value.toLowerCase())}
-                          className="w-full min-h-[48px] md:min-h-[44px] bg-transparent text-base md:text-sm font-mono text-[#09090B] dark:text-[#FAFAFA] focus:outline-none"
+                          className="w-full min-h-[48px] md:min-h-[44px] bg-transparent text-base md:text-sm font-mono text-[#141413] dark:text-[#FAFAFA] focus:outline-none"
                         />
                       </div>
                       <button
                         type="button"
                         disabled={usernameSaving}
                         onClick={() => void handleSaveUsername()}
-                        className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl bg-[#09090B] dark:bg-[#FAFAFA] text-[#FFFFFF] dark:text-[#09090B] text-sm font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                        className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl bg-[#141413] dark:bg-[#FAFAFA] text-[#FFFFFF] dark:text-[#141413] text-sm font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
                       >
                         {usernameSaving ? 'Saving…' : 'Save'}
                       </button>
@@ -579,7 +584,7 @@ export function SettingsView({
                     <button
                       type="button"
                       onClick={() => onNavigate('friends')}
-                      className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#F4F4F5] dark:bg-[#18181B] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A] text-sm font-semibold text-[#141413] dark:text-[#FAFAFA] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <Users className="w-4 h-4 text-[var(--accent-text)]" aria-hidden="true" />
                       <span>Open Friends &amp; DMs</span>
@@ -592,17 +597,17 @@ export function SettingsView({
                   </p>
                 )}
                 {usernameNotice && (
-                  <p role="status" className="text-sm text-[#166A35] dark:text-[#72C792]">
+                  <p role="status" className="text-sm text-[#C86A4B] dark:text-[#D97757]">
                     {usernameNotice}
                   </p>
                 )}
               </div>
               {currentUser && hasPlanAccess(currentUser.plan, 'budget') && (
                 <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                  <span className="font-medium text-[#141413] dark:text-[#FAFAFA]">
                     VEX Turbo monthly allowance
                   </span>
-                  <span className="font-mono font-semibold tabular-nums text-[#09090B] dark:text-[#FAFAFA]">
+                  <span className="font-mono font-semibold tabular-nums text-[#141413] dark:text-[#FAFAFA]">
                     {formatTokenCount(currentUser.budgetTokensUsed ?? 0)} /{' '}
                     {formatTokenCount(currentUser.budgetTokenCap ?? 50000)} tokens used
                   </span>
@@ -612,22 +617,22 @@ export function SettingsView({
               {currentUser && (
                 <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-[#FAFAFA] dark:bg-[#0D0D10]">
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+                    <div className="text-sm font-semibold text-[#141413] dark:text-[#FAFAFA]">
                       Subscription plan:{' '}
                       <span
                         className={
                           currentUser.plan === 'pro'
                             ? 'text-purple-600 dark:text-purple-300'
-                            : 'text-[#15803D] dark:text-[#4ADE80]'
+                            : 'text-[#B95E40] dark:text-[#D97757]'
                         }
                       >
-                        {currentUser.plan === 'pro' ? 'VEX Pro 👑 (₱100/mo)' : 'VEX Free (₱0/mo)'}
+                        {currentUser.plan === 'pro' ? 'VEX Pro 👑 (₱200/mo)' : 'VEX Free (₱0/mo)'}
                       </span>
                     </div>
                     <p className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
                       {currentUser.plan === 'pro' && currentUser.subscriptionRenewsAt
                         ? `${currentUser.subscriptionCancelAtPeriodEnd ? 'Ends' : 'Renews'} ${formatDateLabel(currentUser.subscriptionRenewsAt)}`
-                        : 'Upgrade to VEX Pro (₱100/month) to unlock VEX Intelligence & VEX Turbo.'}
+                        : 'Upgrade to VEX Pro (₱200/month) to unlock VEX Intelligence, VEX Turbo & more 3D video quota.'}
                     </p>
                   </div>
                   {onNavigate && (
@@ -672,7 +677,7 @@ export function SettingsView({
               <span>Notifications &amp; Do Not Disturb</span>
             </h2>
 
-            <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
+            <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
               {[
                 {
                   key: 'friendRequests' as const,
@@ -692,7 +697,7 @@ export function SettingsView({
               ].map((item) => (
                 <div key={item.key} className="p-4 flex items-center justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <div className="text-base font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                    <div className="text-base font-medium text-[#141413] dark:text-[#FAFAFA]">
                       {item.title}
                     </div>
                     <p className="text-sm text-[#52525B] dark:text-[#A1A1AA] mt-0.5">{item.desc}</p>
@@ -723,7 +728,7 @@ export function SettingsView({
               <div className="p-4 space-y-3">
                 <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <div className="text-base font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                    <div className="text-base font-medium text-[#141413] dark:text-[#FAFAFA]">
                       Do Not Disturb schedule
                     </div>
                     <p className="text-sm text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
@@ -771,7 +776,7 @@ export function SettingsView({
                             doNotDisturb: { ...notifSettings.doNotDisturb, startTime: e.target.value },
                           })
                         }
-                        className="w-full min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] text-base md:text-sm font-mono"
+                        className="w-full min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] text-base md:text-sm font-mono"
                       />
                     </div>
                     <div>
@@ -788,7 +793,7 @@ export function SettingsView({
                             doNotDisturb: { ...notifSettings.doNotDisturb, endTime: e.target.value },
                           })
                         }
-                        className="w-full min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] text-base md:text-sm font-mono"
+                        className="w-full min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] text-base md:text-sm font-mono"
                       />
                     </div>
                   </div>
@@ -800,7 +805,7 @@ export function SettingsView({
                   </p>
                 )}
                 {notifMessage && (
-                  <p role="status" className="text-sm text-[#166A35] dark:text-[#72C792]">
+                  <p role="status" className="text-sm text-[#C86A4B] dark:text-[#D97757]">
                     {notifMessage}
                   </p>
                 )}
@@ -818,10 +823,10 @@ export function SettingsView({
               <span>Privacy</span>
             </h2>
 
-            <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
+            <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
               <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                 <div className="min-w-0 w-full sm:w-auto sm:flex-1">
-                  <label htmlFor="privacy-friend-requests" className="block text-base font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                  <label htmlFor="privacy-friend-requests" className="block text-base font-medium text-[#141413] dark:text-[#FAFAFA]">
                     Who can send you friend requests
                   </label>
                   <p className="text-sm text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
@@ -838,7 +843,7 @@ export function SettingsView({
                       friendRequestPolicy: e.target.value as FriendRequestPolicy,
                     })
                   }
-                  className="w-full sm:w-auto min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] text-base md:text-sm font-medium shrink-0"
+                  className="w-full sm:w-auto min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] text-base md:text-sm font-medium shrink-0"
                 >
                   <option value="everyone">Everyone</option>
                   <option value="friends_of_friends">Friends of friends</option>
@@ -848,7 +853,7 @@ export function SettingsView({
 
               <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
                 <div className="min-w-0 w-full sm:w-auto sm:flex-1">
-                  <label htmlFor="privacy-username-search" className="block text-base font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                  <label htmlFor="privacy-username-search" className="block text-base font-medium text-[#141413] dark:text-[#FAFAFA]">
                     Username search visibility
                   </label>
                   <p className="text-sm text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
@@ -865,7 +870,7 @@ export function SettingsView({
                       usernameSearchPolicy: e.target.value as UsernameSearchPolicy,
                     })
                   }
-                  className="w-full sm:w-auto min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#09090B] text-base md:text-sm font-medium shrink-0"
+                  className="w-full sm:w-auto min-h-[48px] md:min-h-[44px] px-4 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#141413] text-base md:text-sm font-medium shrink-0"
                 >
                   <option value="exact_only">Exact @username only</option>
                   <option value="partial_allowed">Allow partial match</option>
@@ -876,7 +881,7 @@ export function SettingsView({
               <div className="p-4 space-y-2">
                 <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <div className="text-base font-medium text-[#09090B] dark:text-[#FAFAFA]">
+                    <div className="text-base font-medium text-[#141413] dark:text-[#FAFAFA]">
                       Show online status
                     </div>
                     <p className="text-sm text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
@@ -911,7 +916,7 @@ export function SettingsView({
                   </p>
                 )}
                 {privacyMessage && (
-                  <p role="status" className="text-sm text-[#166A35] dark:text-[#72C792]">
+                  <p role="status" className="text-sm text-[#C86A4B] dark:text-[#D97757]">
                     {privacyMessage}
                   </p>
                 )}
@@ -931,15 +936,15 @@ export function SettingsView({
           <span>VEX AI Models &amp; Speed</span>
         </h2>
 
-        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
+        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
           <div className="p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+                <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                   Select VEX model
                 </div>
                 <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
-                  VEX Flash is Free. VEX Intelligence &amp; VEX Turbo unlock with VEX Pro (₱100/month).
+                  VEX Flash is Free. VEX Intelligence &amp; VEX Turbo unlock with VEX Pro (₱200/month).
                 </p>
               </div>
             </div>
@@ -984,10 +989,10 @@ export function SettingsView({
                     className={`w-full rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                       isSelected
                         ? isProExclusive
-                          ? 'border-purple-500 bg-purple-500/10 text-[#09090B] dark:text-white'
-                          : 'border-[#16A34A] dark:border-[#22C55E] bg-[#16A34A]/[0.07] dark:bg-[#22C55E]/[0.1] text-[#09090B] dark:text-white'
+                          ? 'border-purple-500 bg-purple-500/10 text-[#141413] dark:text-white'
+                          : 'border-[#C86A4B] dark:border-[#D97757] bg-[#C86A4B]/[0.07] dark:bg-[#D97757]/[0.1] text-[#141413] dark:text-white'
                         : lockedForFree
-                        ? 'border-purple-500/25 bg-zinc-50 dark:bg-[#12101A] text-[#09090B] dark:text-zinc-200 hover:border-purple-500/60'
+                        ? 'border-purple-500/25 bg-zinc-50 dark:bg-[#12101A] text-[#141413] dark:text-zinc-200 hover:border-purple-500/60'
                         : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#18181B] text-zinc-950 dark:text-zinc-100 hover:border-zinc-400 dark:hover:border-zinc-600'
                     }`}
                   >
@@ -1023,7 +1028,7 @@ export function SettingsView({
                           <span
                             className={`text-[11px] font-medium ${
                               serverAvailable
-                                ? 'text-[#15803D] dark:text-[#4ADE80]'
+                                ? 'text-[#B95E40] dark:text-[#D97757]'
                                 : 'text-amber-600 dark:text-amber-400'
                             }`}
                           >
@@ -1040,7 +1045,7 @@ export function SettingsView({
                             className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${
                               isProExclusive
                                 ? 'bg-purple-600 text-white'
-                                : 'bg-[#16A34A] dark:bg-[#22C55E] text-white dark:text-[#041D0E]'
+                                : 'bg-[#C86A4B] dark:bg-[#D97757] text-white dark:text-[#141413]'
                             }`}
                           >
                             <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
@@ -1057,7 +1062,7 @@ export function SettingsView({
           {aiProviderPrefs.provider !== 'vex-pro' && (
             <div className="p-4 space-y-3">
               <div className="min-w-0">
-                <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA] flex items-center gap-1.5">
+                <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA] flex items-center gap-1.5">
                   <Zap className="w-4 h-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
                   <span>Response speed</span>
                 </div>
@@ -1092,7 +1097,7 @@ export function SettingsView({
                       }
                       className={`min-h-[46px] px-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${
                         active
-                          ? 'border-[#16A34A] dark:border-[#22C55E] bg-[var(--accent-bg)] text-[var(--accent-fg)] font-semibold'
+                          ? 'border-[#C86A4B] dark:border-[#D97757] bg-[var(--accent-bg)] text-[var(--accent-fg)] font-semibold'
                           : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#18181B] text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                       }`}
                     >
@@ -1115,11 +1120,11 @@ export function SettingsView({
           Appearance & Surfaces
         </h2>
 
-        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
+        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
           {/* Row: Appearance (Liquid tab switch) */}
           <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="min-w-0 w-full sm:w-auto sm:flex-1">
-              <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+              <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                 Appearance
               </div>
               <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5 md:max-w-[60ch]">
@@ -1145,7 +1150,7 @@ export function SettingsView({
                     className={`relative min-h-[48px] md:min-h-[44px] px-4 rounded-lg text-sm font-medium whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-text)] ${
                       selected
                         ? 'text-[var(--accent-text)] font-semibold'
-                        : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA]'
+                        : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA]'
                     }`}
                   >
                     {selected && (
@@ -1153,7 +1158,7 @@ export function SettingsView({
                         layoutId={isFullMotion ? 'appearance-liquid-pill' : undefined}
                         transition={indicatorTransition}
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-lg bg-[#FFFFFF] dark:bg-[#111113] shadow-sm"
+                        className="absolute inset-0 rounded-lg bg-[#FFFFFF] dark:bg-[#1B1B19] shadow-sm"
                       />
                     )}
                     <span className="relative z-10">{opt.label}</span>
@@ -1166,7 +1171,7 @@ export function SettingsView({
           {/* Row: Glass Intensity */}
           <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="min-w-0 w-full sm:w-auto sm:flex-1">
-              <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+              <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                 Glass intensity
               </div>
               <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5 md:max-w-[60ch]">
@@ -1192,7 +1197,7 @@ export function SettingsView({
                     className={`relative min-h-[48px] md:min-h-[44px] px-4 rounded-lg text-sm font-medium whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-text)] ${
                       selected
                         ? 'text-[var(--accent-text)] font-semibold'
-                        : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA]'
+                        : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA]'
                     }`}
                   >
                     {selected && (
@@ -1200,7 +1205,7 @@ export function SettingsView({
                         layoutId={isFullMotion ? 'glass-liquid-pill' : undefined}
                         transition={indicatorTransition}
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-lg bg-[#FFFFFF] dark:bg-[#111113] shadow-sm"
+                        className="absolute inset-0 rounded-lg bg-[#FFFFFF] dark:bg-[#1B1B19] shadow-sm"
                       />
                     )}
                     <span className="relative z-10">{opt.label}</span>
@@ -1213,7 +1218,7 @@ export function SettingsView({
           {/* Row: Increase Contrast */}
           <div className="p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+              <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                 Increase contrast
               </div>
               <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5 md:max-w-[60ch]">
@@ -1245,7 +1250,7 @@ export function SettingsView({
           {/* Row: Show mascot */}
           <div className="p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+              <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                 Show mascot
               </div>
               <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5 md:max-w-[60ch]">
@@ -1289,11 +1294,11 @@ export function SettingsView({
           Motion & Dynamic Type
         </h2>
 
-        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
+        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
           {/* Row: Motion */}
           <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="min-w-0 w-full sm:w-auto sm:flex-1">
-              <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+              <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                 Motion
               </div>
               <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5 md:max-w-[60ch]">
@@ -1319,7 +1324,7 @@ export function SettingsView({
                     className={`relative min-h-[48px] md:min-h-[44px] px-4 rounded-lg text-sm font-medium whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-text)] ${
                       selected
                         ? 'text-[var(--accent-text)] font-semibold'
-                        : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#09090B] dark:hover:text-[#FAFAFA]'
+                        : 'text-[#52525B] dark:text-[#A1A1AA] hover:text-[#141413] dark:hover:text-[#FAFAFA]'
                     }`}
                   >
                     {selected && (
@@ -1327,7 +1332,7 @@ export function SettingsView({
                         layoutId={isFullMotion ? 'motion-liquid-pill' : undefined}
                         transition={indicatorTransition}
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-lg bg-[#FFFFFF] dark:bg-[#111113] shadow-sm"
+                        className="absolute inset-0 rounded-lg bg-[#FFFFFF] dark:bg-[#1B1B19] shadow-sm"
                       />
                     )}
                     <span className="relative z-10">{opt.label}</span>
@@ -1341,7 +1346,7 @@ export function SettingsView({
           <div className="p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0 flex-1">
-                <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+                <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                   Text size
                 </div>
                 <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5 md:max-w-[60ch]">
@@ -1369,7 +1374,7 @@ export function SettingsView({
                     className={`min-h-[48px] md:min-h-[44px] px-4 rounded-xl text-sm font-medium whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-text)] ${
                       selected
                         ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
-                        : 'bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E4E4E7] dark:border-[#27272A] text-[#09090B] dark:text-[#FAFAFA] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A]'
+                        : 'bg-[#F4F4F5] dark:bg-[#18181B] border border-[#E4E4E7] dark:border-[#27272A] text-[#141413] dark:text-[#FAFAFA] hover:bg-[#E4E4E7] dark:hover:bg-[#27272A]'
                     }`}
                   >
                     {opt.label}
@@ -1390,9 +1395,9 @@ export function SettingsView({
           Accent Color
         </h2>
 
-        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
+        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
           <div className="p-4">
-            <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+            <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
               Highlight & action color
             </div>
             <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5 md:max-w-[60ch]">
@@ -1421,7 +1426,7 @@ export function SettingsView({
                     style={{ backgroundColor: swatchColor }}
                   />
                   <div className="min-w-0">
-                    <div className="text-base md:text-sm font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+                    <div className="text-base md:text-sm font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                       {opt.label}
                     </div>
                     <div className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA]">
@@ -1452,9 +1457,9 @@ export function SettingsView({
             <span>Chat History</span>
           </h2>
 
-          <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-base font-medium leading-[1.5] text-[#09090B] dark:text-[#FAFAFA]">
+              <div className="text-base font-medium leading-[1.5] text-[#141413] dark:text-[#FAFAFA]">
                 Clear conversations
               </div>
               <p className="text-sm leading-[1.5] text-[#52525B] dark:text-[#A1A1AA] mt-0.5">
@@ -1462,7 +1467,7 @@ export function SettingsView({
                 {messageCount === 1 ? '' : 's'} stored on this device.
               </p>
               {historyClearedNotice && (
-                <p role="status" className="text-xs font-medium text-emerald-600 dark:text-emerald-400 mt-1">
+                <p role="status" className="text-xs font-medium text-[#C86A4B] dark:text-[#D97757] mt-1">
                   Chat history cleared.
                 </p>
               )}
@@ -1473,7 +1478,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => setConfirmClearHistory(false)}
-                  className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-sm font-medium text-[#09090B] dark:text-[#FAFAFA] cursor-pointer"
+                  className="min-h-[44px] px-3.5 rounded-xl border border-[#E4E4E7] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-sm font-medium text-[#141413] dark:text-[#FAFAFA] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1513,10 +1518,20 @@ export function SettingsView({
           <span>24/7 Service Status</span>
         </h2>
 
-        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] overflow-hidden">
+        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] overflow-hidden">
           <LiveStatusBadge variant="card" />
         </div>
       </section>
+
+      {isAdmin && (
+        <section aria-label="Administrator OpenAI Settings" className="space-y-3">
+          <OpenAiKeyManagerCard
+            authToken={authToken}
+            showIntelligenceModelControl
+            onKeyUpdated={onOpenAiUpdated}
+          />
+        </section>
+      )}
 
       {/* Group 5: Application Info */}
       <section aria-labelledby="settings-about-heading" className="space-y-3">
@@ -1528,22 +1543,22 @@ export function SettingsView({
           <span>App Information</span>
         </h2>
 
-        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
+        <div className="content-surface rounded-2xl bg-[#FFFFFF] dark:bg-[#1B1B19] border border-[#E4E4E7] dark:border-[#27272A] divide-y divide-[#E4E4E7] dark:divide-[#27272A]">
           <div className="px-4 py-3.5 flex items-center justify-between gap-4">
             <span className="text-sm text-[#52525B] dark:text-[#A1A1AA]">Application</span>
-            <span className="text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA]">
+            <span className="text-sm font-semibold text-[#141413] dark:text-[#FAFAFA]">
               VEX AI
             </span>
           </div>
           <div className="px-4 py-3.5 flex items-center justify-between gap-4">
             <span className="text-sm text-[#52525B] dark:text-[#A1A1AA]">Slogan</span>
-            <span className="text-sm font-medium text-[#09090B] dark:text-[#FAFAFA]">
+            <span className="text-sm font-medium text-[#141413] dark:text-[#FAFAFA]">
               Your AI. Your intelligence. Your VEX.
             </span>
           </div>
           <div className="px-4 py-3.5 flex items-center justify-between gap-4">
             <span className="text-sm text-[#52525B] dark:text-[#A1A1AA]">Version</span>
-            <span className="text-sm font-mono text-[#09090B] dark:text-[#FAFAFA]">
+            <span className="text-sm font-mono text-[#141413] dark:text-[#FAFAFA]">
               v{APP_VERSION} ({APP_VERSION_CODE})
             </span>
           </div>

@@ -338,17 +338,28 @@ window.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
 
+  const safeStopRecorder = (rec) => {
+    try {
+      if (rec && rec.state === 'recording') {
+        if (typeof rec.requestData === 'function') {
+          try { rec.requestData(); } catch {}
+        }
+        rec.stop();
+      }
+    } catch {}
+  };
+
   if (data.type === 'CANCEL_RECORD' && activeRecorder && activeRecorder.state === 'recording') {
     recordCancelled = true;
     window.clearTimeout(recordStopTimer);
-    activeRecorder.stop();
+    safeStopRecorder(activeRecorder);
     return;
   }
 
   if (data.type === 'STOP_RECORD' && activeRecorder && activeRecorder.state === 'recording') {
     recordCancelled = false;
     window.clearTimeout(recordStopTimer);
-    activeRecorder.stop();
+    safeStopRecorder(activeRecorder);
     return;
   }
 
@@ -382,6 +393,7 @@ window.addEventListener('message', (event) => {
       try {
         recorder = new MediaRecorder(stream);
       } catch (err) {
+        try { stream.getTracks().forEach((t) => t.stop()); } catch {}
         post({ type: 'RECORD_ERROR', error: 'Could not start MediaRecorder: ' + (err?.message || err) });
         return;
       }
@@ -409,6 +421,7 @@ window.addEventListener('message', (event) => {
       window.clearInterval(progressTimer);
       window.clearTimeout(recordStopTimer);
       activeRecorder = null;
+      try { stream.getTracks().forEach((t) => t.stop()); } catch {}
       post({ type: 'RECORD_ERROR', error: 'MediaRecorder failed: ' + (ev?.error?.message || 'recording error') });
     };
 
@@ -416,7 +429,7 @@ window.addEventListener('message', (event) => {
       window.clearInterval(progressTimer);
       window.clearTimeout(recordStopTimer);
       activeRecorder = null;
-      stream.getTracks().forEach((t) => t.stop());
+      try { stream.getTracks().forEach((t) => t.stop()); } catch {}
 
       if (recordCancelled) {
         recordCancelled = false;
@@ -426,7 +439,7 @@ window.addEventListener('message', (event) => {
 
       const blob = new Blob(chunks, { type: actualMime });
       if (blob.size === 0) {
-        post({ type: 'RECORD_ERROR', error: 'Recorded video file was empty. Try Draft or 5 seconds and render again.' });
+        post({ type: 'RECORD_ERROR', error: 'Recorded video file was empty. Try Draft (480p) or 5 seconds and render again.' });
         return;
       }
       const ext = actualMime.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
@@ -450,7 +463,7 @@ window.addEventListener('message', (event) => {
     recorder.start(250);
     post({ type: 'RECORD_PROGRESS', percent: 0, mimeType: actualMime });
     recordStopTimer = window.setTimeout(() => {
-      if (recorder.state === 'recording') recorder.stop();
+      safeStopRecorder(recorder);
     }, durationSec * 1000);
   }
 });

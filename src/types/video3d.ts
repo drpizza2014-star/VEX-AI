@@ -24,6 +24,31 @@ export type Video3DErrorCode =
   | 'INVALID_RESPONSE'
   | 'UNKNOWN';
 
+export interface Video3DSceneBeat {
+  index: number;
+  title: string;
+  startSec: number;
+  endSec: number;
+  description: string;
+  cameraDirection: string;
+}
+
+export interface Video3DScenePlan {
+  mainSubject: string;
+  environment: string;
+  characters: string[];
+  actions: string[];
+  cameraAngles: string[];
+  cameraMovements: string[];
+  lighting: string[];
+  visualStyle: string;
+  transitions: string[];
+  durationSec: Video3DDuration;
+  resolution: '480p' | '720p' | '1080p';
+  isLongPrompt: boolean;
+  beats: Video3DSceneBeat[];
+}
+
 export interface Video3DSceneSpec {
   id: string;
   title: string;
@@ -33,6 +58,7 @@ export interface Video3DSceneSpec {
   updatedAt: string;
   source?: 'cloud' | 'cache' | 'local-preset' | 'local-edit';
   cacheKey?: string;
+  scenePlan?: Video3DScenePlan;
 }
 
 export interface Video3DHistoryEntry {
@@ -84,6 +110,22 @@ export interface Video3DQuotaInfo {
   remaining: number;
   apiConfigured: boolean;
   resetDate: string;
+  // Server-enforced account quota & Pro subscription fields
+  plan: 'free' | 'pro';
+  isProActive: boolean;
+  authenticated: boolean;
+  accountScope: 'account' | 'guest';
+  dailyLimitTokens: number;
+  tokensUsedToday: number;
+  tokensRemaining: number;
+  isExhausted: boolean;
+  resetTimezone: 'UTC+8';
+  nextResetAtIso: string;
+  nextResetDisplay: string;
+  proMonthlyPricePhp: number;
+  proDailyQuotaLimit: number;
+  subscriptionStatus?: string | null;
+  subscriptionRenewsAt?: string | null;
 }
 
 export interface Video3DTokenUsage {

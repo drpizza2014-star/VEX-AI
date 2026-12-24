@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 3,
+  "configs": {
+    "vex-flash": {
+      "id": "vex-flash",
+      "name": "VEX Flash",
+      "shortName": "FLASH",
+      "badge": "FAST",
+      "description": "Ultra-fast responses optimized for speed, everyday answers, and rapid coding.",
+      "enabled": true,
+      "statusMessage": "",
+      "requiredPlan": "free",
+      "separateProQuota": false,
+      "provider": "gemini",
+      "providerModelId": "gemini-3.5-flash-lite",
+      "thinkingLevel": "low",
+      "maxOutputTokens": 2048,
+      "contextHistoryLimit": 10,
+      "systemInstruction": "You are VEX Flash. Give clear, accurate, well-structured answers suited for everyday questions and practical coding tasks. Stay direct without unnecessary filler, and never omit important working details.",
+      "defaultQuotaBps": 10000,
+      "standardCostBps": 100,
+      "complexCostBps": 150
+    },
+    "vex-intelligence": {
+      "id": "vex-intelligence",
+      "name": "VEX Intelligence",
+      "shortName": "INTELLIGENCE",
+      "badge": "REASONING",
+      "description": "Deep structured reasoning and extended context retention for complex projects and analysis.",
+      "enabled": true,
+      "statusMessage": "",
+      "requiredPlan": "free",
+      "separateProQuota": false,
+      "provider": "openai",
+      "providerModelId": "gpt-4o",
+      "thinkingLevel": "high",
+      "maxOutputTokens": 4096,
+      "contextHistoryLimit": 24,
+      "systemInstruction": "You are VEX Intelligence. Apply thorough multi-step reasoning: inspect constraints and earlier conversation context carefully, check edge cases and failure modes, explain trade-offs concisely, verify logic before presenting solutions, and deliver complete, production-ready code for complex projects.",
+      "defaultQuotaBps": 10000,
+      "standardCostBps": 150,
+      "complexCostBps": 300
+    },
+    "vex-turbo": {
+      "id": "vex-turbo",
+      "name": "VEX Turbo",
+      "shortName": "TURBO",
+      "badge": "PRO",
+      "description": "Pro exclusive model with a dedicated Pro quota pool tuned for peak throughput and project scaffolding.",
+      "enabled": true,
+      "statusMessage": "",
+      "requiredPlan": "pro",
+      "separateProQuota": true,
+      "provider": "gemini",
+      "providerModelId": "gemini-3.5-flash-lite",
+      "thinkingLevel": "minimal",
+      "maxOutputTokens": 3072,
+      "contextHistoryLimit": 12,
+      "systemInstruction": "You are VEX Turbo (Pro). Deliver immediate, direct, scaffold-first responses and runnable project generation with minimal preamble while keeping code complete and clean.",
+      "defaultQuotaBps": 10000,
+      "standardCostBps": 100,
+      "complexCostBps": 200
+    }
+  },
+  "latency": {
+    "vex-flash": {
+      "totalMs": 1808,
+      "samples": 2
+    },
+    "vex-intelligence": {
+      "totalMs": 26142,
+      "samples": 1
+    },
+    "vex-turbo": {
+      "totalMs": 0,
+      "samples": 0
+    }
+  },
+  "accounts": {
+    "guest:dev_my0az1ch_dwqyjtv8": {
+      "balancesBps": {
+        "vex-flash": 9800,
+        "vex-intelligence": 9848,
+        "vex-turbo": 10000
+      },
+      "history": [
+        {
+          "id": "vql-1798110025997-neyi",
+          "requestId": "msg_1798109999008_mztnfymm",
+          "modelId": "vex-intelligence",
+          "complexity": "standard",
+          "effort": "medium",
+          "effortMultiplier": 4,
+          "costBps": 152,
+          "costPct": 1.52,
+          "balanceAfterBps": 9848,
+          "balanceAfterPct": 98.48,
+          "status": "charged",
+          "timestamp": "2026-12-24T11:00:25.997Z",
+          "latencyMs": 26142,
+          "note": "Medium (4x)"
+        },
+        {
+          "id": "vql-1798108918219-5vaj",
+          "requestId": "msg_1798108916314_jf95639t",
+          "modelId": "vex-flash",
+          "complexity": "standard",
+          "costBps": 100,
+          "costPct": 1,
+          "balanceAfterBps": 9800,
+          "balanceAfterPct": 98,
+          "status": "charged",
+          "timestamp": "2026-12-24T10:41:58.219Z",
+          "latencyMs": 1072
+        },
+        {
+          "id": "vql-1798107182292-jfxz",
+          "requestId": "msg_1798107180712_9ml7j3en",
+          "modelId": "vex-flash",
+          "complexity": "standard",
+          "costBps": 100,
+          "costPct": 1,
+          "balanceAfterBps": 9900,
+          "balanceAfterPct": 99,
+          "status": "charged",
+          "timestamp": "2026-12-24T10:13:02.292Z",
+          "latencyMs": 736
+        }
+      ],
+      "chargedByRequestId": {
+        "msg_1798107180712_9ml7j3en": {
+          "id": "vql-1798107182292-jfxz",
+          "requestId": "msg_1798107180712_9ml7j3en",
+          "modelId": "vex-flash",
+          "complexity": "standard",
+          "costBps": 100,
+          "costPct": 1,
+          "balanceAfterBps": 9900,
+          "balanceAfterPct": 99,
+          "status": "charged",
+          "timestamp": "2026-12-24T10:13:02.292Z",
+          "latencyMs": 736
+        },
+        "msg_1798108916314_jf95639t": {
+          "id": "vql-1798108918219-5vaj",
+          "requestId": "msg_1798108916314_jf95639t",
+          "modelId": "vex-flash",
+          "complexity": "standard",
+          "costBps": 100,
+          "costPct": 1,
+          "balanceAfterBps": 9800,
+          "balanceAfterPct": 98,
+          "status": "charged",
+          "timestamp": "2026-12-24T10:41:58.219Z",
+          "latencyMs": 1072
+        },
+        "msg_1798109999008_mztnfymm": {
+          "id": "vql-1798110025997-neyi",
+          "requestId": "msg_1798109999008_mztnfymm",
+          "modelId": "vex-intelligence",
+          "complexity": "standard",
+          "effort": "medium",
+          "effortMultiplier": 4,
+          "costBps": 152,
+          "costPct": 1.52,
+          "balanceAfterBps": 9848,
+          "balanceAfterPct": 98.48,
+          "status": "charged",
+          "timestamp": "2026-12-24T11:00:25.997Z",
+          "latencyMs": 26142,
+          "note": "Medium (4x)"
+        }
+      },
+      "updatedAt": "2026-12-24T11:00:25.997Z",
+      "effort": "medium"
+    }
+  },
+  "updatedAt": "2026-12-24T11:00:25.997Z"
+}

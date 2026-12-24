@@ -1,82 +1,171 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
+  CheckCircle2,
   Code,
   Download,
-  Eye,
-  Globe,
-  Loader2,
-  RefreshCw,
-  Send,
-  Sparkles,
-  FileCode,
-  CheckCircle2,
-  Layers,
-  Laptop,
-  Smartphone,
-  RotateCcw,
-  ShieldCheck,
   ExternalLink,
-  ChevronRight,
+  Eye,
+  FileCode,
+  Globe,
+  Laptop,
+  Loader2,
+  MessageSquare,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import JSZip from 'jszip';
-import type { HtmlStudioProject, HtmlStudioFile, HtmlStudioMessage, HtmlStudioSection } from '../types/htmlStudio';
-import { apiUrl, crustAuthHeaders } from '../lib/runtimeOrigin';
-import { validateAndRepairHtmlProject } from '../lib/creativeEngine';
+import type { HtmlStudioFile, HtmlStudioMessage, HtmlStudioProject } from '../types/htmlStudio.ts';
+import { apiUrl, crustAuthHeaders } from '../lib/runtimeOrigin.ts';
+import {
+  buildBundledHtml,
+  buildDownloadableSingleFile,
+  formatFileBytes,
+  getPrimaryHtmlFileIndex,
+  slugifyFileName,
+  triggerSafeDownload,
+} from '../lib/htmlStudioBundler.ts';
+import { loadHtmlStudioState, saveHtmlStudioState } from '../lib/htmlStudioStore.ts';
+
+const HtmlStudioPreviewFrame = lazy(() =>
+  import('./HtmlStudioPreviewFrame.tsx').then((mod) => ({ default: mod.HtmlStudioPreviewFrame }))
+);
 
 interface VexHtmlStudioViewProps {
   initialPrompt?: string;
 }
 
+function getPrimaryFileName(project: HtmlStudioProject): string {
+  const idx = getPrimaryHtmlFileIndex(project);
+  return project.files[idx]?.name || 'index.html';
+}
+
 export function VexHtmlStudioView({ initialPrompt = '' }: VexHtmlStudioViewProps) {
-  const [prompt, setPrompt] = useState(initialPrompt);
+  const initialStateRef = useRef(loadHtmlStudioState());
+  const [prompt, setPrompt] = useState(initialPrompt || initialStateRef.current.prompt);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [messages, setMessages] = useState<HtmlStudioMessage[]>([
-    {
-      id: 'msg_init',
-      role: 'assistant',
-      content: 'Welcome to VEX AI HTML Studio! Describe any multi-page website, landing page, or web application, and I will autonomously architect, design, code, and package it into ready-to-use downloadable files with verified code.',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    },
-  ]);
-  const [currentProject, setCurrentProject] = useState<HtmlStudioProject | null>(null);
-  const [activeFileIndex, setActiveFileIndex] = useState(0);
-  const [viewMode, setViewMode] = useState<'preview' | 'code'>('preview');
-  const [devicePreview, setDevicePreview] = useState<'desktop' | 'mobile'>('desktop');
+  const [messages, setMessages] = useState<HtmlStudioMessage[]>(initialStateRef.current.messages);
+  const [currentProject, setCurrentProject] = useState<HtmlStudioProject | null>(
+    initialStateRef.current.currentProject
+  );
+  const [activeFileIndex, setActiveFileIndex] = useState(initialStateRef.current.activeFileIndex);
+  const [viewMode, setViewMode] = useState<'preview' | 'code'>(initialStateRef.current.viewMode);
+  const [devicePreview, setDevicePreview] = useState<'desktop' | 'mobile'>(
+    initialStateRef.current.devicePreview
+  );
+  const [mobilePane, setMobilePane] = useState<'chat' | 'preview' | 'code'>(
+    initialStateRef.current.mobilePane
+  );
+  const [previewReloadKey, setPreviewReloadKey] = useState(0);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [downloadFeedback, setDownloadFeedback] = useState<string | null>(null);
+  const [isDownloadingZip, setIsDownloadingZip] = useState(false);
   const [selectedSectionForRegen, setSelectedSectionForRegen] = useState<string | null>(null);
   const [sectionPrompt, setSectionPrompt] = useState('');
   const [isRegeneratingSection, setIsRegeneratingSection] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const appliedInitialPromptRef = useRef('');
+  const timersRef = useRef<number[]>([]);
+
+  const registerTimer = useCallback((id: number) => {
+    timersRef.current.push(id);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) {
+        window.clearTimeout(id);
+      }
+      timersRef.current = [];
+    };
+  }, []);
+
+  const showDownloadNotice = useCallback(
+    (text: string) => {
+      setDownloadFeedback(text);
+      const id = window.setTimeout(() => {
+        setDownloadFeedback((prev) => (prev === text ? null : prev));
+      }, 2800);
+      registerTimer(id);
+    },
+    [registerTimer]
+  );
+
+  // Persist Studio state across tab switches
+  useEffect(() => {
+    saveHtmlStudioState({
+      prompt,
+      messages,
+      currentProject,
+      activeFileIndex,
+      viewMode,
+      devicePreview,
+      mobilePane,
+    });
+  }, [prompt, messages, currentProject, activeFileIndex, viewMode, devicePreview, mobilePane]);
 
   useEffect(() => {
     if (initialPrompt && initialPrompt !== appliedInitialPromptRef.current) {
       appliedInitialPromptRef.current = initialPrompt;
       setPrompt(initialPrompt);
+      setMobilePane('chat');
     }
   }, [initialPrompt]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    if (messages.length > 0) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [messages.length, isGenerating]);
 
-  // Intercept in-iframe internal links so clicking <a href="about.html"> switches page cleanly!
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'HTML_NAVIGATE_PAGE' && typeof event.data?.targetFile === 'string') {
-        const rawTarget = event.data.targetFile.replace(/^\.\//, '').toLowerCase();
-        if (!currentProject) return;
-        const targetIdx = currentProject.files.findIndex(
-          (f) => f.name.toLowerCase() === rawTarget || f.name.toLowerCase().endsWith('/' + rawTarget)
-        );
-        if (targetIdx !== -1) {
-          setActiveFileIndex(targetIdx);
-        }
-      }
-    };
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
+  const safeActiveFileIndex = useMemo(() => {
+    if (!currentProject || currentProject.files.length === 0) return 0;
+    return Math.min(Math.max(0, activeFileIndex), currentProject.files.length - 1);
+  }, [currentProject, activeFileIndex]);
+
+  const activeFile = currentProject?.files[safeActiveFileIndex] ?? null;
+
+  const htmlFiles = useMemo(() => {
+    if (!currentProject) return [];
+    return currentProject.files.filter((f) => f.name.toLowerCase().endsWith('.html'));
   }, [currentProject]);
+
+  // Memoize bundled HTML strictly on project/file changes so typing never reloads the iframe
+  const combinedPreviewHtml = useMemo(() => {
+    if (!currentProject || currentProject.files.length === 0) return '';
+    return buildBundledHtml(currentProject, safeActiveFileIndex, {
+      includePreviewInterceptor: true,
+    });
+  }, [currentProject, safeActiveFileIndex]);
+
+  const handleNavigateInternalFile = useCallback(
+    (targetHref: string) => {
+      if (!currentProject) return;
+      const cleaned = targetHref.replace(/^\.\//, '').split('?')[0].split('#')[0].toLowerCase();
+      const targetIdx = currentProject.files.findIndex((f) => {
+        const lower = f.name.toLowerCase();
+        return lower === cleaned || lower.endsWith('/' + cleaned);
+      });
+      if (targetIdx !== -1) {
+        setActiveFileIndex(targetIdx);
+      }
+    },
+    [currentProject]
+  );
+
+  const openProjectWorkspace = useCallback((project: HtmlStudioProject, targetView: 'preview' | 'code' = 'preview') => {
+    setCurrentProject(project);
+    setActiveFileIndex(getPrimaryHtmlFileIndex(project));
+    setViewMode(targetView);
+    setMobilePane(targetView);
+    setPreviewReloadKey((k) => k + 1);
+  }, []);
 
   const handleGenerateOrEdit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -114,36 +203,48 @@ export function VexHtmlStudioView({ initialPrompt = '' }: VexHtmlStudioViewProps
         throw new Error(data.error || 'Failed to generate website.');
       }
 
-      if (data.project) {
-        setCurrentProject(data.project);
-        setActiveFileIndex(0);
+      const generatedProject: HtmlStudioProject | undefined = data.project;
+      if (generatedProject && Array.isArray(generatedProject.files) && generatedProject.files.length > 0) {
+        const primaryIdx = getPrimaryHtmlFileIndex(generatedProject);
+        setCurrentProject(generatedProject);
+        setActiveFileIndex(primaryIdx);
+        setPreviewReloadKey((k) => k + 1);
       }
 
       const assistantMsg: HtmlStudioMessage = {
         id: 'ast_' + Date.now(),
         role: 'assistant',
-        content: data.message || "Your multi-page website is ready! Includes fully responsive layouts, active internal links, and verified interactive components.",
+        content:
+          typeof data.message === 'string' && data.message.trim()
+            ? data.message.trim()
+            : 'Website generated and ready to preview or download.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        project: data.project,
+        project: generatedProject,
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
-    } catch (err: any) {
-      setErrorBanner(err?.message || 'Failed to generate website.');
-      const errMsg: HtmlStudioMessage = {
-        id: 'err_' + Date.now(),
-        role: 'assistant',
-        content: `Error: ${err?.message || 'Failed to generate website design. Please try again.'}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setMessages((prev) => [...prev, errMsg]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to generate website.';
+      setErrorBanner(msg);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: 'err_' + Date.now(),
+          role: 'assistant',
+          content: `Could not generate website: ${msg}`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
     } finally {
       setIsGenerating(false);
     }
   };
 
   const handleRegenerateSectionSubmit = async (sectionId: string, sectionName: string) => {
-    const text = sectionPrompt.trim() || `Upgrade the ${sectionName} section with modern styling, fluid micro-animations, and responsive interaction`;
+    if (!currentProject || isRegeneratingSection) return;
+    const text =
+      sectionPrompt.trim() ||
+      `Upgrade the ${sectionName} section with modern styling and responsive interaction`;
     setIsRegeneratingSection(true);
     setErrorBanner(null);
 
@@ -167,6 +268,7 @@ export function VexHtmlStudioView({ initialPrompt = '' }: VexHtmlStudioViewProps
 
       if (data.project) {
         setCurrentProject(data.project);
+        setPreviewReloadKey((k) => k + 1);
       }
 
       setMessages((prev) => [
@@ -174,470 +276,639 @@ export function VexHtmlStudioView({ initialPrompt = '' }: VexHtmlStudioViewProps
         {
           id: 'ast_' + Date.now(),
           role: 'assistant',
-          content: `Regenerated the "${sectionName}" section successfully!`,
+          content: `Updated the "${sectionName}" section.`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           project: data.project,
         },
       ]);
       setSelectedSectionForRegen(null);
       setSectionPrompt('');
-    } catch (err: any) {
-      setErrorBanner(err?.message || 'Failed to regenerate section.');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to regenerate section.');
     } finally {
       setIsRegeneratingSection(false);
     }
   };
 
-  const downloadZip = async () => {
-    if (!currentProject) return;
+  const downloadProjectZip = useCallback(async () => {
+    if (!currentProject || isDownloadingZip) return;
+    setIsDownloadingZip(true);
+    setErrorBanner(null);
     try {
       const zip = new JSZip();
-      currentProject.files.forEach((file) => {
+      for (const file of currentProject.files) {
         zip.file(file.name, file.content);
-      });
+      }
       const readme = `# ${currentProject.title}
 
 ${currentProject.description}
 
-## Generated by VEX AI HTML Studio
-- Aesthetic: ${currentProject.themeStyle || 'Modern Obsidian'}
-- Files Included: ${currentProject.files.map((f) => f.name).join(', ')}
+## Files Included
+${currentProject.files.map((f) => `- ${f.name}`).join('\n')}
 
-## How to Run & Preview
-Double click \`index.html\` to open directly in any browser, or run any static HTTP server.
+Generated by VEX AI Studio. Open \`index.html\` in any browser to run.
 `;
       zip.file('README.md', readme);
 
-      const content = await zip.generateAsync({ type: 'blob' });
-      const url = URL.createObjectURL(content);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${currentProject.title.toLowerCase().replace(/[^a-z0-9]/g, '-') || 'vex-website'}.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error('Failed to download ZIP', err);
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const zipName = `${slugifyFileName(currentProject.title)}.zip`;
+      const ok = triggerSafeDownload(blob, zipName, registerTimer);
+      if (ok) {
+        showDownloadNotice(`Downloaded ${zipName}`);
+      } else {
+        setErrorBanner('Download failed in this browser. Try downloading index.html directly.');
+      }
+    } catch {
+      setErrorBanner('Failed to create ZIP archive.');
+    } finally {
+      setIsDownloadingZip(false);
     }
+  }, [currentProject, isDownloadingZip, registerTimer, showDownloadNotice]);
+
+  const downloadFileFromProject = useCallback(
+    (project: HtmlStudioProject, file: HtmlStudioFile, fileIndex: number) => {
+      setErrorBanner(null);
+      const { blob, fileName } = buildDownloadableSingleFile(project, file, fileIndex);
+      const ok = triggerSafeDownload(blob, fileName, registerTimer);
+      if (ok) {
+        showDownloadNotice(`Downloaded ${fileName}`);
+      } else {
+        setErrorBanner(`Could not download ${fileName}.`);
+      }
+    },
+    [registerTimer, showDownloadNotice]
+  );
+
+  const handleDownloadCurrentFile = useCallback(() => {
+    if (!currentProject || !activeFile) return;
+    downloadFileFromProject(currentProject, activeFile, safeActiveFileIndex);
+  }, [currentProject, activeFile, safeActiveFileIndex, downloadFileFromProject]);
+
+  const handleDownloadProjectHtml = useCallback(
+    (project: HtmlStudioProject) => {
+      const primaryIdx = getPrimaryHtmlFileIndex(project);
+      const primaryFile = project.files[primaryIdx];
+      if (!primaryFile) return;
+      downloadFileFromProject(project, primaryFile, primaryIdx);
+    },
+    [downloadFileFromProject]
+  );
+
+  const handleToolbarViewMode = (mode: 'preview' | 'code') => {
+    setViewMode(mode);
+    setMobilePane(mode);
   };
-
-  const downloadSingleFile = (file: HtmlStudioFile) => {
-    const blob = new Blob([file.content], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const getCombinedHtml = () => {
-    if (!currentProject || currentProject.files.length === 0) return '';
-    const currentFile = currentProject.files[activeFileIndex];
-    const htmlFile = currentFile?.name.endsWith('.html')
-      ? currentFile
-      : currentProject.files.find((f) => f.name.endsWith('.html')) || currentProject.files[0];
-    const cssFiles = currentProject.files.filter((f) => f.name.endsWith('.css'));
-    const jsFiles = currentProject.files.filter((f) => f.name.endsWith('.js'));
-
-    let content = htmlFile.content;
-    // Inject CSS if separate
-    if (cssFiles.length > 0 && !content.includes('<style>')) {
-      const cssInjections = cssFiles.map((c) => `<style>\n${c.content}\n</style>`).join('\n');
-      content = content.replace('</head>', `${cssInjections}\n</head>`);
-    }
-    // Inject JS if separate
-    if (jsFiles.length > 0 && !content.includes('<script>')) {
-      const jsInjections = jsFiles.map((j) => `<script>\n${j.content}\n</script>`).join('\n');
-      content = content.replace('</body>', `${jsInjections}\n</body>`);
-    }
-
-    // In-preview internal link interceptor
-    const navInterceptor = `
-<script>
-(function() {
-  document.addEventListener('click', function(e) {
-    var a = e.target.closest('a');
-    if (!a) return;
-    var href = a.getAttribute('href');
-    if (href && !href.startsWith('http') && !href.startsWith('//') && !href.startsWith('#') && !href.startsWith('mailto:') && !href.startsWith('tel:')) {
-      e.preventDefault();
-      window.parent.postMessage({ type: 'HTML_NAVIGATE_PAGE', targetFile: href }, '*');
-    }
-  });
-})();
-</script>
-`;
-    if (content.includes('</body>')) {
-      content = content.replace('</body>', `${navInterceptor}\n</body>`);
-    } else {
-      content += navInterceptor;
-    }
-
-    return content;
-  };
-
-  const htmlFiles = currentProject?.files.filter((f) => f.name.endsWith('.html')) || [];
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-zinc-100 overflow-hidden">
-      {/* Top Header Bar */}
-      <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-zinc-800 bg-zinc-900/60 backdrop-blur-md shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700 shadow-lg">
-            <Sparkles className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-bold text-base sm:text-lg text-white tracking-tight">VEX AI HTML Studio</h1>
-              <span className="hidden sm:inline px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
-                Multi-Page Engine
-              </span>
-            </div>
-            <p className="text-xs text-zinc-400">Autonomous Website Generator &amp; Section Studio</p>
-          </div>
+    <div className="flex-1 min-h-0 h-full w-full flex flex-col bg-[#141413] text-zinc-100 overflow-hidden">
+      {/* Compact Single Studio Control Bar (no duplicate title header) */}
+      <div className="shrink-0 h-11 px-2.5 sm:px-4 border-b border-zinc-800 bg-[#0D0D10] flex items-center justify-between gap-2 min-w-0">
+        {/* Mobile pane switcher */}
+        <div
+          role="tablist"
+          aria-label="Studio view"
+          className="lg:hidden flex items-center gap-0.5 p-0.5 rounded-lg bg-zinc-900 border border-zinc-800 shrink-0"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === 'chat'}
+            onClick={() => setMobilePane('chat')}
+            className={`min-h-[30px] px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              mobilePane === 'chat'
+                ? 'bg-zinc-800 text-white'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Chat</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === 'preview'}
+            onClick={() => {
+              setMobilePane('preview');
+              setViewMode('preview');
+            }}
+            className={`min-h-[30px] px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              mobilePane === 'preview'
+                ? 'bg-[#D97757]/20 text-[#D97757]'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Preview</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === 'code'}
+            onClick={() => {
+              setMobilePane('code');
+              setViewMode('code');
+            }}
+            className={`min-h-[30px] px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              mobilePane === 'code'
+                ? 'bg-zinc-800 text-white'
+                : 'text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <Code className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Code</span>
+          </button>
         </div>
 
-        {currentProject && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={downloadZip}
-              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-white text-zinc-950 font-semibold text-xs hover:bg-zinc-200 transition shadow-md cursor-pointer"
+        {/* Desktop project label */}
+        <div className="hidden lg:flex items-center gap-2 min-w-0">
+          <Globe className="w-4 h-4 text-[#D97757] shrink-0" aria-hidden="true" />
+          <span className="text-xs font-semibold text-white truncate">
+            {currentProject ? currentProject.title : 'Website Studio'}
+          </span>
+          {currentProject && (
+            <span className="text-[11px] text-zinc-400 font-mono shrink-0">
+              {currentProject.files.length} {currentProject.files.length === 1 ? 'file' : 'files'}
+            </span>
+          )}
+        </div>
+
+        {/* Right compact actions */}
+        <div className="flex items-center gap-1.5 shrink-0 min-w-0">
+          {downloadFeedback && (
+            <span
+              role="status"
+              aria-live="polite"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#D97757]/15 text-[#D97757] text-[11px] font-medium whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Download Project (.zip)</span>
-              <span className="sm:hidden">.ZIP</span>
-            </button>
-          </div>
-        )}
+              <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+              {downloadFeedback}
+            </span>
+          )}
+          {currentProject && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleDownloadProjectHtml(currentProject)}
+                className="min-h-[32px] px-2.5 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                title="Download standalone HTML file"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">HTML</span>
+              </button>
+              <button
+                type="button"
+                disabled={isDownloadingZip}
+                onClick={() => void downloadProjectZip()}
+                className="min-h-[32px] px-2.5 rounded-lg bg-[#D97757] hover:bg-[#C86A4B] text-[#141413] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 transition-colors whitespace-nowrap"
+              >
+                {isDownloadingZip ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>.ZIP</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
-      {errorBanner && (
-        <div className="bg-red-950/80 border-b border-red-800 text-red-200 px-4 sm:px-6 py-2.5 text-xs flex items-center justify-between">
-          <span>{errorBanner}</span>
-          <button onClick={() => setErrorBanner(null)} className="text-red-400 hover:text-white font-bold cursor-pointer">×</button>
+      {/* Inline Mobile Download Feedback */}
+      {downloadFeedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="sm:hidden shrink-0 px-3 py-1.5 bg-[#0A1F12] border-b border-[#D97757]/30 text-[#D97757] text-[11px] font-medium flex items-center gap-1.5"
+        >
+          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">{downloadFeedback}</span>
         </div>
       )}
 
-      {/* Main Split Layout */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-        {/* Left Column: Chat & Prompt Interface */}
-        <div className="lg:col-span-5 flex flex-col border-r border-zinc-800 bg-zinc-900/30 overflow-hidden">
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 touch-scroll">
+      {errorBanner && (
+        <div
+          role="alert"
+          className="shrink-0 bg-red-950/85 border-b border-red-800 text-red-200 px-3 py-2 text-xs flex items-center justify-between gap-2"
+        >
+          <span className="min-w-0 truncate">{errorBanner}</span>
+          <button
+            type="button"
+            onClick={() => setErrorBanner(null)}
+            aria-label="Dismiss error"
+            className="min-w-[28px] min-h-[28px] flex items-center justify-center text-red-300 hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Content: Single full-height pane on mobile, side-by-side split on lg+ */}
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 overflow-hidden">
+        {/* Chat Column */}
+        <section
+          aria-label="Studio chat"
+          className={`${
+            mobilePane === 'chat' ? 'flex' : 'hidden'
+          } lg:flex lg:col-span-5 flex-col flex-1 min-h-0 min-w-0 lg:border-r border-zinc-800 bg-[#0B0B0D] overflow-hidden`}
+        >
+          <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3 touch-scroll overscroll-y-contain">
+            {messages.length === 0 && (
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Describe the website you want to build or edit. VEX Studio generates complete responsive HTML, CSS, and JavaScript files you can preview and download.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPrompt(
+                        'Create a modern dark SaaS landing page with pricing cards, features section, FAQ accordion, and contact form.'
+                      )
+                    }
+                    className="px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-900/70 hover:bg-zinc-800 text-left text-xs text-zinc-300 hover:text-white cursor-pointer transition-colors"
+                  >
+                    SaaS landing page with pricing &amp; FAQ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPrompt(
+                        'Build a clean portfolio website with index.html and projects.html, dark theme, filterable project grid, and working contact form.'
+                      )
+                    }
+                    className="px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-900/70 hover:bg-zinc-800 text-left text-xs text-zinc-300 hover:text-white cursor-pointer transition-colors"
+                  >
+                    Multi-page developer portfolio
+                  </button>
+                </div>
+              </div>
+            )}
+
             {messages.map((m) => (
               <div
                 key={m.id}
-                className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                className={`flex gap-2 min-w-0 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 {m.role === 'assistant' && (
-                  <div className="w-8 h-8 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center shrink-0">
-                    <Sparkles className="w-4 h-4 text-white" />
+                  <div className="w-6 h-6 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center shrink-0 mt-0.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#D97757]" aria-hidden="true" />
                   </div>
                 )}
                 <div
-                  className={`max-w-[85%] rounded-2xl p-4 text-sm leading-relaxed shadow-md ${
+                  className={`max-w-[90%] rounded-xl px-3 py-2.5 text-xs sm:text-[13px] leading-relaxed min-w-0 ${
                     m.role === 'user'
-                      ? 'bg-white text-zinc-950 font-medium'
-                      : 'bg-zinc-900/90 border border-zinc-800 text-zinc-200'
+                      ? 'bg-[#D97757] text-[#141413] font-medium'
+                      : 'bg-zinc-900 border border-zinc-800 text-zinc-200'
                   }`}
                 >
-                  <div className="whitespace-pre-wrap">{m.content}</div>
-                  <div className={`text-[10px] mt-2 text-right ${m.role === 'user' ? 'text-zinc-600' : 'text-zinc-500'}`}>
+                  <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                  <div
+                    className={`text-[10px] mt-1 text-right ${
+                      m.role === 'user' ? 'text-[#141413]/70' : 'text-zinc-500'
+                    }`}
+                  >
                     {m.timestamp}
                   </div>
 
-                  {m.project && (
-                    <div className="mt-3 pt-3 border-t border-zinc-800/80 flex items-center justify-between text-xs gap-2">
-                      <span className="text-zinc-400 font-medium truncate">{m.project.title}</span>
-                      <button
-                        onClick={() => setCurrentProject(m.project || null)}
-                        className="text-white bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded-lg transition font-medium cursor-pointer shrink-0"
-                      >
-                        Open Workspace
-                      </button>
+                  {m.project && m.project.files.length > 0 && (
+                    <div className="mt-2.5 pt-2.5 border-t border-zinc-800 space-y-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#D97757] shrink-0" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-semibold text-white truncate">
+                            {m.project.title}
+                          </div>
+                          <div className="text-[10px] text-zinc-400 font-mono truncate">
+                            {getPrimaryFileName(m.project)} · {m.project.files.length}{' '}
+                            {m.project.files.length === 1 ? 'file' : 'files'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openProjectWorkspace(m.project!, 'preview')}
+                          className="min-h-[34px] px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-[11px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>Preview</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openProjectWorkspace(m.project!, 'code')}
+                          className="min-h-[34px] px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Code className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>Code</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadProjectHtml(m.project!)}
+                          className="min-h-[34px] px-2 rounded-lg border border-zinc-700 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 text-[11px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Download className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>Download</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openProjectWorkspace(m.project!, 'preview')}
+                          className="min-h-[34px] px-2 rounded-lg bg-[#D97757] hover:bg-[#C86A4B] text-[#141413] text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span className="truncate">Open Workspace</span>
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
               </div>
             ))}
+
             {isGenerating && (
-              <div className="flex gap-3 items-center text-zinc-400 text-sm py-2">
-                <div className="w-8 h-8 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center">
-                  <Loader2 className="w-4 h-4 animate-spin text-white" />
+              <div className="flex items-center gap-2 text-zinc-300 text-xs py-1">
+                <div className="w-6 h-6 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center shrink-0">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D97757]" aria-hidden="true" />
                 </div>
-                <span>VEX AI is autonomously architecting &amp; coding your website...</span>
+                <span>Generating responsive website files...</span>
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Prompt Input Form */}
-          <form onSubmit={handleGenerateOrEdit} className="p-4 border-t border-zinc-800 bg-zinc-900/60">
-            <div className="relative flex items-center">
+          {/* Compact Accessible Composer */}
+          <form
+            onSubmit={handleGenerateOrEdit}
+            className="shrink-0 p-2.5 sm:p-3 border-t border-zinc-800 bg-[#0D0D10]"
+          >
+            <div className="flex items-end gap-2">
               <textarea
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    handleGenerateOrEdit();
+                    void handleGenerateOrEdit();
                   }
                 }}
-                placeholder={currentProject ? "Ask for edits (e.g. 'Add a testimonial slider', 'Make it dark obsidian')..." : "Describe your website (e.g. 'SaaS landing page with pricing, feature cards, and contact page')..."}
+                placeholder={
+                  currentProject
+                    ? 'Request edits (e.g. "Add dark navbar and contact form")...'
+                    : 'Describe your website...'
+                }
                 rows={2}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl pl-4 pr-14 py-3 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-600 resize-none"
+                aria-label="Website prompt"
+                className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm sm:text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#D97757]/60 resize-none max-h-28"
               />
               <button
                 type="submit"
                 disabled={isGenerating || !prompt.trim()}
-                className="absolute right-3 p-2.5 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 disabled:opacity-40 disabled:hover:bg-white transition shadow-md cursor-pointer"
+                aria-label="Send prompt"
+                className="min-w-[42px] min-h-[42px] rounded-xl bg-[#D97757] hover:bg-[#C86A4B] text-[#141413] disabled:opacity-40 flex items-center justify-center cursor-pointer transition-colors shrink-0"
               >
-                {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {isGenerating ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Send className="w-4 h-4" aria-hidden="true" />
+                )}
               </button>
             </div>
-            <div className="mt-2 px-1 text-[11px] text-zinc-500 flex items-center justify-between">
-              <span>Press Enter to send</span>
-              <span className="text-emerald-400/80 inline-flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" /> Auto-lint verified
+            <div className="mt-1.5 px-0.5 text-[10px] text-zinc-500 flex items-center justify-between gap-2">
+              <span>Enter to send · Shift+Enter new line</span>
+              <span className="text-[#D97757]/80 inline-flex items-center gap-1 shrink-0">
+                <ShieldCheck className="w-3 h-3" aria-hidden="true" /> Auto-verified
               </span>
             </div>
           </form>
-        </div>
+        </section>
 
-        {/* Right Column: Live Preview & File Workspace */}
-        <div className="lg:col-span-7 flex flex-col bg-zinc-950 overflow-hidden">
+        {/* Preview & Code Workspace Column */}
+        <section
+          aria-label="Website preview and code workspace"
+          className={`${
+            mobilePane === 'chat' ? 'hidden' : 'flex'
+          } lg:flex lg:col-span-7 flex-col flex-1 min-h-0 min-w-0 bg-zinc-950 overflow-hidden`}
+        >
           {currentProject ? (
-            <div className="flex flex-col h-full">
-              {/* Workspace Toolbar: File Tabs & View Mode */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-zinc-800 bg-zinc-900/40 shrink-0">
-                <div className="flex items-center gap-1.5 overflow-x-auto touch-scroll py-0.5">
-                  {currentProject.files.map((file, idx) => (
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              {/* Compact Editor & Preview Toolbar */}
+              <div className="shrink-0 px-2.5 sm:px-3 py-2 border-b border-zinc-800 bg-[#0D0D10] space-y-2">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  {/* View mode toggle (desktop) */}
+                  <div className="hidden lg:flex items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5 shrink-0">
                     <button
-                      key={file.name}
-                      onClick={() => setActiveFileIndex(idx)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shrink-0 ${
-                        activeFileIndex === idx
-                          ? 'bg-white text-zinc-950 shadow-md font-bold'
-                          : 'bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-800'
+                      type="button"
+                      onClick={() => handleToolbarViewMode('preview')}
+                      className={`min-h-[28px] px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                        viewMode === 'preview' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'
                       }`}
                     >
-                      <FileCode className="w-3.5 h-3.5" />
-                      {file.name}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex bg-zinc-900 border border-zinc-800 rounded-xl p-0.5">
-                    <button
-                      onClick={() => setViewMode('preview')}
-                      className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
-                        viewMode === 'preview' ? 'bg-zinc-800 text-white font-bold' : 'text-zinc-400 hover:text-white'
-                      }`}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      Preview
+                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Preview</span>
                     </button>
                     <button
-                      onClick={() => setViewMode('code')}
-                      className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
-                        viewMode === 'code' ? 'bg-zinc-800 text-white font-bold' : 'text-zinc-400 hover:text-white'
+                      type="button"
+                      onClick={() => handleToolbarViewMode('code')}
+                      className={`min-h-[28px] px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                        viewMode === 'code' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-white'
                       }`}
                     >
-                      <Code className="w-3.5 h-3.5" />
-                      Code
+                      <Code className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Code</span>
                     </button>
                   </div>
 
-                  {viewMode === 'preview' && (
-                    <div className="hidden sm:flex bg-zinc-900 border border-zinc-800 rounded-xl p-0.5">
-                      <button
-                        onClick={() => setDevicePreview('desktop')}
-                        className={`p-1.5 rounded-lg transition cursor-pointer ${devicePreview === 'desktop' ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
-                        title="Desktop Preview"
-                      >
-                        <Laptop className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => setDevicePreview('mobile')}
-                        className={`p-1.5 rounded-lg transition cursor-pointer ${devicePreview === 'mobile' ? 'bg-zinc-800 text-white' : 'text-zinc-400'}`}
-                        title="Mobile Preview"
-                      >
-                        <Smartphone className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
+                  {/* Active file info on mobile */}
+                  <div className="lg:hidden min-w-0 flex-1 flex items-center gap-1.5 text-xs text-zinc-300">
+                    <FileCode className="w-3.5 h-3.5 text-[#D97757] shrink-0" aria-hidden="true" />
+                    <span className="font-mono truncate">{activeFile?.name}</span>
+                    {activeFile && (
+                      <span className="text-[10px] text-zinc-500 shrink-0">
+                        {formatFileBytes(activeFile.content)}
+                      </span>
+                    )}
+                  </div>
 
-                  <button
-                    onClick={() => downloadSingleFile(currentProject.files[activeFileIndex])}
-                    className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-800 transition cursor-pointer"
-                    title="Download Current File"
-                  >
-                    <Download className="w-4 h-4" />
-                  </button>
+                  {/* Preview device mode + refresh + download current file */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {(viewMode === 'preview' || mobilePane === 'preview') && (
+                      <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-lg p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setDevicePreview('mobile')}
+                          aria-label="Mobile preview"
+                          title="Mobile preview"
+                          className={`min-w-[30px] min-h-[28px] rounded-md flex items-center justify-center cursor-pointer transition-colors ${
+                            devicePreview === 'mobile'
+                              ? 'bg-[#D97757]/20 text-[#D97757]'
+                              : 'text-zinc-400 hover:text-white'
+                          }`}
+                        >
+                          <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDevicePreview('desktop')}
+                          aria-label="Desktop preview"
+                          title="Desktop preview"
+                          className={`min-w-[30px] min-h-[28px] rounded-md flex items-center justify-center cursor-pointer transition-colors ${
+                            devicePreview === 'desktop'
+                              ? 'bg-[#D97757]/20 text-[#D97757]'
+                              : 'text-zinc-400 hover:text-white'
+                          }`}
+                        >
+                          <Laptop className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewReloadKey((k) => k + 1)}
+                          aria-label="Reload preview"
+                          title="Reload preview"
+                          className="min-w-[30px] min-h-[28px] rounded-md flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer transition-colors"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleDownloadCurrentFile}
+                      className="min-h-[30px] px-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-200 hover:text-white hover:bg-zinc-800 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      title={activeFile ? `Download ${activeFile.name}` : 'Download file'}
+                    >
+                      <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span className="hidden sm:inline">Save</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* File Tabs */}
+                <div className="flex items-center gap-1 overflow-x-auto touch-scroll no-scrollbar">
+                  {currentProject.files.map((file, idx) => {
+                    const isActive = safeActiveFileIndex === idx;
+                    return (
+                      <button
+                        key={file.name}
+                        type="button"
+                        onClick={() => setActiveFileIndex(idx)}
+                        className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-mono inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
+                          isActive
+                            ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                            : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'
+                        }`}
+                      >
+                        <FileCode className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{file.name}</span>
+                      </button>
+                    );
+                  })}
+                  {htmlFiles.length > 1 && (
+                    <span className="hidden md:inline-block ml-auto text-[10px] text-zinc-500 whitespace-nowrap shrink-0">
+                      Click nav links to switch pages
+                    </span>
+                  )}
                 </div>
               </div>
 
-              {/* Sub-bar: Multi-Page Navigation Quick Switcher (when previewing HTML) */}
-              {viewMode === 'preview' && htmlFiles.length > 1 && (
-                <div className="px-4 py-1.5 bg-[#09090B] border-b border-zinc-800/80 flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 overflow-x-auto touch-scroll">
-                    <span className="text-[11px] text-zinc-500 uppercase tracking-wider font-semibold shrink-0">
-                      Pages:
-                    </span>
-                    {htmlFiles.map((hf) => {
-                      const fileIdx = currentProject.files.findIndex((f) => f.name === hf.name);
-                      const isCurrent = activeFileIndex === fileIdx;
-                      return (
-                        <button
-                          key={hf.name}
-                          type="button"
-                          onClick={() => setActiveFileIndex(fileIdx)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition flex items-center gap-1 ${
-                            isCurrent
-                              ? 'bg-[#22c55e]/20 border border-[#22c55e]/50 text-[#4ade80]'
-                              : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'
-                          }`}
-                        >
-                          <span>{hf.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <span className="text-[11px] text-zinc-500 hidden md:inline">
-                    Internal links navigate automatically
-                  </span>
-                </div>
-              )}
-
-              {/* Section-Level Regeneration Bar */}
+              {/* Optional section regeneration chips */}
               {currentProject.sections && currentProject.sections.length > 0 && (
-                <div className="px-4 py-2 border-b border-zinc-800/80 bg-zinc-900/30 flex items-center justify-between gap-2 text-xs overflow-x-auto touch-scroll">
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-zinc-500 text-[11px] font-semibold uppercase tracking-wider">
-                      Regenerate Section:
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {currentProject.sections.map((sec) => (
-                      <button
-                        key={sec.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedSectionForRegen(sec.id);
-                          setSectionPrompt(`Enhance ${sec.name} with modern styling and responsive interaction`);
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition"
-                      >
-                        <RotateCcw className="w-3 h-3 text-zinc-400" />
-                        {sec.name}
-                      </button>
-                    ))}
-                  </div>
+                <div className="shrink-0 px-2.5 sm:px-3 py-1.5 border-b border-zinc-800/80 bg-zinc-900/30 flex items-center gap-1.5 overflow-x-auto touch-scroll no-scrollbar">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 shrink-0">
+                    Edit:
+                  </span>
+                  {currentProject.sections.map((sec) => (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSectionForRegen(sec.id);
+                        setSectionPrompt(`Enhance ${sec.name} with modern styling and responsive interaction`);
+                      }}
+                      className="min-h-[26px] px-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-[11px] inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                    >
+                      <RotateCcw className="w-3 h-3 text-zinc-400" aria-hidden="true" />
+                      <span>{sec.name}</span>
+                    </button>
+                  ))}
                 </div>
               )}
 
-              {/* Section Regeneration Prompt Modal / Bar */}
               {selectedSectionForRegen && (
-                <div className="p-3 bg-zinc-900 border-b border-zinc-700 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-semibold text-white">
-                    Regenerate {currentProject.sections?.find((s) => s.id === selectedSectionForRegen)?.name || 'Section'}:
-                  </span>
+                <div className="shrink-0 p-2.5 bg-zinc-900 border-b border-zinc-700 flex flex-wrap items-center gap-2 text-xs">
                   <input
                     type="text"
                     value={sectionPrompt}
                     onChange={(e) => setSectionPrompt(e.target.value)}
-                    placeholder="Enter instructions for this section..."
-                    className="flex-1 min-w-[200px] rounded-lg bg-zinc-950 border border-zinc-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-zinc-500"
+                    placeholder="Instructions for this section..."
+                    className="flex-1 min-w-[160px] rounded-lg bg-zinc-950 border border-zinc-700 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#D97757]"
                   />
                   <button
                     type="button"
                     disabled={isRegeneratingSection}
                     onClick={() => {
                       const sec = currentProject.sections?.find((s) => s.id === selectedSectionForRegen);
-                      if (sec) handleRegenerateSectionSubmit(sec.id, sec.name);
+                      if (sec) void handleRegenerateSectionSubmit(sec.id, sec.name);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#22c55e] hover:bg-emerald-400 text-black font-bold text-xs cursor-pointer transition disabled:opacity-40"
+                    className="min-h-[30px] px-3 rounded-lg bg-[#D97757] text-[#141413] font-semibold text-xs cursor-pointer disabled:opacity-40"
                   >
-                    {isRegeneratingSection ? 'Updating...' : 'Regenerate Section'}
+                    {isRegeneratingSection ? 'Updating...' : 'Apply'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedSectionForRegen(null)}
-                    className="px-2 py-1.5 text-zinc-400 hover:text-white text-xs cursor-pointer"
+                    className="min-h-[30px] px-2 text-zinc-400 hover:text-white text-xs cursor-pointer"
                   >
                     Cancel
                   </button>
                 </div>
               )}
 
-              {/* View Area: Sandboxed Live Preview OR Raw Code */}
-              <div className="flex-1 bg-zinc-950 flex items-center justify-center p-3 sm:p-4 overflow-hidden min-h-0">
+              {/* Preview OR Code Area */}
+              <div className="flex-1 min-h-0 overflow-hidden bg-zinc-950">
                 {viewMode === 'preview' ? (
-                  <div
-                    className={`h-full bg-white rounded-2xl overflow-hidden shadow-2xl transition-all duration-300 ${
-                      devicePreview === 'mobile' ? 'w-[390px] border-4 border-zinc-800' : 'w-full'
-                    }`}
+                  <Suspense
+                    fallback={
+                      <div className="w-full h-full flex items-center justify-center text-xs text-zinc-400 gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-[#D97757]" aria-hidden="true" />
+                        <span>Loading preview...</span>
+                      </div>
+                    }
                   >
-                    <iframe
-                      srcDoc={getCombinedHtml()}
-                      title="Website Preview"
-                      className="w-full h-full border-0"
-                      sandbox="allow-scripts allow-modals"
+                    <HtmlStudioPreviewFrame
+                      srcDoc={combinedPreviewHtml}
+                      devicePreview={devicePreview}
+                      reloadKey={previewReloadKey}
+                      title={currentProject.title}
+                      onNavigateInternalFile={handleNavigateInternalFile}
                     />
-                  </div>
+                  </Suspense>
                 ) : (
-                  <div className="w-full h-full bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 overflow-auto font-mono text-xs text-zinc-300 touch-scroll">
-                    <pre className="whitespace-pre-wrap">
-                      {currentProject.files[activeFileIndex]?.content}
-                    </pre>
+                  <div className="w-full h-full overflow-auto p-3 font-mono text-[11px] sm:text-xs text-zinc-200 leading-relaxed bg-[#0D0D10] touch-scroll overscroll-contain">
+                    <pre className="whitespace-pre break-normal">{activeFile?.content || ''}</pre>
                   </div>
                 )}
               </div>
-
-              {/* Features & Health Footer */}
-              {currentProject.features && currentProject.features.length > 0 && (
-                <div className="px-4 sm:px-6 py-2.5 border-t border-zinc-800 bg-zinc-900/40 flex items-center justify-between gap-3 overflow-x-auto text-xs shrink-0">
-                  <div className="flex items-center gap-2 overflow-x-auto touch-scroll">
-                    <span className="text-zinc-500 font-medium shrink-0">Features:</span>
-                    {currentProject.features.map((feat, idx) => (
-                      <span key={idx} className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300 shrink-0 text-[11px]">
-                        <CheckCircle2 className="w-3 h-3 text-[#22c55e]" />
-                        {feat}
-                      </span>
-                    ))}
-                  </div>
-                  <span className="text-[11px] text-zinc-500 font-mono hidden md:inline">
-                    {currentProject.files.length} files · {currentProject.themeStyle || 'Obsidian'}
-                  </span>
-                </div>
-              )}
             </div>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-              <div className="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-4 shadow-xl">
-                <Globe className="w-8 h-8 text-zinc-400" />
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-6 text-center">
+              <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3">
+                <Globe className="w-5 h-5 text-zinc-400" aria-hidden="true" />
               </div>
-              <h3 className="text-lg font-bold text-white mb-2">No Website Generated Yet</h3>
-              <p className="text-xs text-zinc-400 max-w-sm leading-relaxed mb-6">
-                Type your website idea in the chat prompt on the left. VEX AI HTML Studio will autonomously architect multi-page layouts and render them here instantly.
+              <p className="text-sm font-semibold text-white mb-1">No website generated yet</p>
+              <p className="text-xs text-zinc-400 max-w-xs leading-relaxed mb-4">
+                Use the Chat tab to describe a website. Generated pages render here with live mobile/desktop preview and instant download.
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-left max-w-md w-full">
-                <button
-                  onClick={() => setPrompt('Create a modern black and white gaming platform with an animated hero, game catalog, and working contact form.')}
-                  className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-800 transition text-left cursor-pointer"
-                >
-                  🎮 Gaming Platform &amp; Catalog
-                </button>
-                <button
-                  onClick={() => setPrompt('Create a sleek professional SaaS startup website with dark mode, interactive pricing calculator, and features page.')}
-                  className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-800 transition text-left cursor-pointer"
-                >
-                  🚀 SaaS Startup with Multi-Page Nav
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setMobilePane('chat')}
+                className="lg:hidden min-h-[38px] px-4 rounded-xl bg-[#D97757] text-[#141413] text-xs font-semibold cursor-pointer"
+              >
+                Open Chat
+              </button>
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

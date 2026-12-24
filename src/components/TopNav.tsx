@@ -1,18 +1,22 @@
-import { motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bell,
   ChevronLeft,
   Clapperboard,
   Code2,
   Crown,
+  Download,
   Globe,
   HardDrive,
   Layers,
+  Menu,
   MessageSquare,
   MessageSquarePlus,
   Settings,
   Users,
   Wand2,
+  X,
 } from 'lucide-react';
 import { LiveStatusBadge } from './LiveStatusBadge.tsx';
 import { VexLogoMark } from './VexLogo.tsx';
@@ -46,6 +50,11 @@ const DESKTOP_TABS: Array<{ id: ActiveTab; label: string; icon: typeof MessageSq
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
+const MOBILE_MENU_TABS: Array<{ id: ActiveTab; label: string; icon: typeof MessageSquare }> = [
+  ...DESKTOP_TABS,
+  { id: 'download', label: 'Android App', icon: Download },
+];
+
 const TAB_TITLE: Record<ActiveTab, string> = {
   assistant: 'VEX AI',
   workspace: 'Workspace',
@@ -68,6 +77,8 @@ export function TopNav({
   onOpenNotifications,
 }: TopNavProps) {
   const { effectiveMotion } = useSettings();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const isFullMotion = effectiveMotion === 'full';
   const indicatorTransition =
     effectiveMotion === 'off'
@@ -82,16 +93,37 @@ export function TopNav({
       ? SPRING_MICRO
       : REDUCED_MOTION_TRANSITION;
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [mobileMenuOpen]);
+
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#09090B]/95 backdrop-blur-md safe-top-header safe-x">
-      <div className="w-full h-14 px-3 sm:px-5 flex items-center justify-between gap-2 min-w-0">
+    <header
+      ref={menuRef}
+      className="sticky top-0 z-30 shrink-0 w-full border-b border-[#343431] bg-[#141413]/95 backdrop-blur-md safe-top-header safe-x"
+    >
+      <div className="w-full h-12 md:h-14 px-2.5 sm:px-5 flex items-center justify-between gap-2 min-w-0">
         {/* Left: Back on mobile + Brand */}
-        <div className="flex items-center gap-2 min-w-0 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
           <button
             type="button"
             onClick={() => onChangeTab('assistant')}
             aria-label="Back to VEX AI chat"
-            className="md:hidden min-w-[44px] min-h-[44px] -ml-1 rounded-xl inline-flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer shrink-0"
+            className="md:hidden min-w-[38px] min-h-[38px] -ml-1 rounded-xl inline-flex items-center justify-center text-[#A5A49F] hover:text-[#F5F4F0] hover:bg-[#2B2B28] cursor-pointer shrink-0"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -99,13 +131,13 @@ export function TopNav({
           <button
             type="button"
             onClick={() => onChangeTab('assistant')}
-            className="inline-flex items-center gap-2.5 min-h-[44px] cursor-pointer min-w-0"
+            className="inline-flex items-center gap-2 min-h-[38px] cursor-pointer min-w-0"
           >
-            <VexLogoMark size={26} />
-            <span className="hidden md:inline font-display font-semibold tracking-[0.06em] text-[15px] text-zinc-950 dark:text-white whitespace-nowrap">
-              VEX <span className="font-semibold text-[#16A34A] dark:text-[#4ADE80]">AI</span>
+            <VexLogoMark size={24} />
+            <span className="hidden md:inline font-display font-semibold tracking-[0.06em] text-[15px] text-[#F5F4F0] whitespace-nowrap">
+              VEX <span className="font-semibold text-[#D97757]">AI</span>
             </span>
-            <span className="md:hidden font-display font-semibold text-[15px] text-zinc-950 dark:text-white truncate max-w-[160px]">
+            <span className="md:hidden font-display font-semibold text-sm text-[#F5F4F0] truncate max-w-[140px]">
               {TAB_TITLE[activeTab]}
             </span>
           </button>
@@ -114,7 +146,7 @@ export function TopNav({
         {/* Center: Desktop nav tabs */}
         <nav
           aria-label="Main navigation"
-          className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 min-w-0 max-w-full overflow-x-auto no-scrollbar"
+          className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-[#1B1B19] border border-[#343431] min-w-0 max-w-full overflow-x-auto no-scrollbar"
         >
           {DESKTOP_TABS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
@@ -128,10 +160,10 @@ export function TopNav({
                 onClick={() => onChangeTab(id)}
                 className={`relative min-h-[38px] px-3 rounded-lg inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active
-                    ? 'text-zinc-950 dark:text-white'
+                    ? 'text-[#F5F4F0]'
                     : isProTab
-                    ? 'text-[#15803D] dark:text-[#4ADE80] hover:text-zinc-950 dark:hover:text-white'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    ? 'text-[#D97757] hover:text-[#F5F4F0]'
+                    : 'text-[#A5A49F] hover:text-[#F5F4F0]'
                 }`}
               >
                 {active && (
@@ -139,12 +171,12 @@ export function TopNav({
                     layoutId={isFullMotion ? 'vex-topnav-active' : undefined}
                     transition={indicatorTransition}
                     aria-hidden="true"
-                    className="absolute inset-0 rounded-lg bg-white dark:bg-[#18181B] border border-[#22C55E]/40"
+                    className="absolute inset-0 rounded-lg bg-[#20201E] border border-[#343431]"
                   />
                 )}
                 <Icon
                   className={`relative z-10 w-4 h-4 shrink-0 ${
-                    active || isProTab ? 'text-[#16A34A] dark:text-[#4ADE80]' : ''
+                    active || isProTab ? 'text-[#D97757]' : ''
                   }`}
                   aria-hidden="true"
                 />
@@ -154,19 +186,19 @@ export function TopNav({
           })}
         </nav>
 
-        {/* Right: Live status & Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Right: Actions */}
+        <div className="flex items-center gap-1 shrink-0">
           <LiveStatusBadge variant="compact" className="hidden sm:inline-flex mr-0.5" />
           {onOpenNotifications && (
             <button
               type="button"
               onClick={onOpenNotifications}
               aria-label={`Notifications${unreadNotificationsCount > 0 ? ` (${unreadNotificationsCount} unread)` : ''}`}
-              className="relative min-w-[44px] min-h-[44px] rounded-xl inline-flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+              className="relative min-w-[38px] min-h-[38px] md:min-w-[42px] md:min-h-[42px] rounded-xl inline-flex items-center justify-center text-[#A5A49F] hover:text-[#F5F4F0] hover:bg-[#2B2B28] cursor-pointer"
             >
               <Bell className="w-[18px] h-[18px]" aria-hidden="true" />
               {unreadNotificationsCount > 0 && (
-                <span className="absolute top-2 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#22C55E] text-[#041D0E] text-[10px] font-bold flex items-center justify-center leading-none">
+                <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#D97757] text-[#141413] text-[10px] font-bold flex items-center justify-center leading-none">
                   {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
                 </span>
               )}
@@ -177,18 +209,74 @@ export function TopNav({
             <button
               type="button"
               onClick={() => {
+                setMobileMenuOpen(false);
                 onNewChat();
                 onChangeTab('assistant');
               }}
               aria-label="New chat"
-              className="min-w-[44px] min-h-[44px] md:px-3.5 rounded-xl bg-[var(--accent-bg)] hover:bg-[var(--accent-hover)] text-[var(--accent-fg)] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="min-w-[38px] min-h-[38px] md:min-h-[40px] md:px-3.5 rounded-xl bg-[#D97757] hover:bg-[#C86A4B] text-[#141413] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <MessageSquarePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden md:inline">New Chat</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="md:hidden min-w-[38px] min-h-[38px] rounded-xl inline-flex items-center justify-center text-[#A5A49F] hover:text-[#F5F4F0] hover:bg-[#2B2B28] cursor-pointer shrink-0"
+          >
+            {mobileMenuOpen ? (
+              <X className="w-[18px] h-[18px]" aria-hidden="true" />
+            ) : (
+              <Menu className="w-[18px] h-[18px]" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
+
+      {/* Compact mobile navigation drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.nav
+            aria-label="Mobile navigation menu"
+            initial={effectiveMotion === 'off' ? false : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={effectiveMotion === 'off' ? undefined : { opacity: 0, y: -6 }}
+            transition={microTransition}
+            className="md:hidden border-t border-[#343431] bg-[#1B1B19] px-3 py-2.5 max-h-[70dvh] overflow-y-auto"
+          >
+            <div className="grid grid-cols-2 gap-1.5">
+              {MOBILE_MENU_TABS.map(({ id, label, icon: Icon }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onChangeTab(id);
+                    }}
+                    className={`min-h-[42px] px-3 rounded-xl border text-left text-xs font-medium inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#2B2B28] border-[#D97757]/50 text-[#F5F4F0]'
+                        : 'bg-[#20201E] border-[#343431] text-[#A5A49F] hover:text-[#F5F4F0] hover:bg-[#2B2B28]'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${active ? 'text-[#D97757]' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </motion.nav>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

@@ -163,7 +163,7 @@ export const CRUST_MODEL_OPTIONS: CrustModelOption[] = [
 ];
 
 export const BUDGET_UPGRADE_REQUIRED_MESSAGE =
-  'Active verified VEX Pro subscription (₱100/month) required for VEX Intelligence and VEX Turbo.';
+  'Active verified VEX Pro subscription (₱200/month) required for VEX Intelligence and VEX Turbo.';
 
 export function hasPlanAccess(
   userPlan: AccountPlan | undefined,

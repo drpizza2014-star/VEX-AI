@@ -79,16 +79,16 @@ export function ModelPicker({
               }}
               className={`w-full min-w-0 min-h-[48px] md:min-h-[44px] rounded-2xl border p-3.5 sm:p-4 text-left transition-all cursor-pointer disabled:cursor-wait ${
                 isSelected
-                  ? 'border-[#16A34A] dark:border-[#22C55E] bg-[#16A34A]/[0.07] dark:bg-[#22C55E]/[0.09]'
+                  ? 'border-[#C86A4B] dark:border-[#D97757] bg-[#C86A4B]/[0.07] dark:bg-[#D97757]/[0.09]'
                   : isProLocked
                   ? 'border-purple-500/25 bg-[#FAFAFA] dark:bg-[#12101A] hover:border-purple-500/55'
-                  : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#111113] hover:border-zinc-400 dark:hover:border-zinc-600'
+                  : 'border-[#E4E4E7] dark:border-[#27272A] bg-[#FFFFFF] dark:bg-[#1B1B19] hover:border-zinc-400 dark:hover:border-zinc-600'
               }`}
             >
               <div className="flex items-start justify-between gap-3 min-w-0">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className="font-display text-base md:text-sm font-semibold text-[#09090B] dark:text-[#FAFAFA] break-words">
+                    <span className="font-display text-base md:text-sm font-semibold text-[#141413] dark:text-[#FAFAFA] break-words">
                       {option.name}
                     </span>
                     <span
@@ -118,7 +118,7 @@ export function ModelPicker({
                   {isSelected ? (
                     <span
                       aria-label="Selected model"
-                      className="w-7 h-7 sm:w-6 sm:h-6 rounded-lg bg-[#16A34A] dark:bg-[#22C55E] text-white dark:text-[#041D0E] inline-flex items-center justify-center"
+                      className="w-7 h-7 sm:w-6 sm:h-6 rounded-lg bg-[#C86A4B] dark:bg-[#D97757] text-white dark:text-[#141413] inline-flex items-center justify-center"
                     >
                       <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5 stroke-[2.5]" aria-hidden="true" />
                     </span>

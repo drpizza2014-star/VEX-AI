@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   Brain,
   Check,
   ChevronDown,
+  ChevronRight,
   Crown,
   Gauge,
   History,
@@ -13,11 +15,16 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import {
+  DEFAULT_VEX_EFFORT,
   DEFAULT_VEX_MODEL_CONFIGS,
+  estimateVexQuotaCost,
   formatQuotaPct,
+  VEX_EFFORT_CONFIGS,
+  VEX_EFFORT_LEVELS,
   VEX_MODEL_IDS,
+  type VexEffortLevel,
   type VexModelBalance,
   type VexModelConfig,
   type VexModelId,
@@ -58,11 +65,11 @@ function getModelTagline(id: VexModelId, proLocked: boolean): string {
   switch (id) {
     case 'vex-intelligence':
       return proLocked
-        ? 'Locked · Upgrade to Vex Pro (₱100/month)'
+        ? 'Locked · Upgrade to Vex Pro (₱200/month)'
         : 'Deep structured reasoning · Complex coding & analysis';
     case 'vex-turbo':
       return proLocked
-        ? 'Locked · Upgrade to Vex Pro (₱100/month)'
+        ? 'Locked · Upgrade to Vex Pro (₱200/month)'
         : 'Priority performance · Higher Pro usage limits';
     case 'vex-flash':
     default:
@@ -131,7 +138,7 @@ export function VexProUpgradeModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
           onClick={onClose}
-          className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4"
+          className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/80 p-3 sm:p-4"
         >
           <motion.div
             key="vex-pro-upgrade-dialog"
@@ -157,7 +164,7 @@ export function VexProUpgradeModal({
                     </h2>
                   </div>
                   <p className="text-xs text-purple-300 font-semibold tabular-nums mt-0.5">
-                    ₱100 / month
+                    ₱200 / month
                   </p>
                 </div>
               </div>
@@ -176,7 +183,7 @@ export function VexProUpgradeModal({
                 Get access to all premium AI models and enjoy an upgraded AI experience.
               </p>
 
-              <div className="rounded-xl border border-purple-500/25 bg-[#09090B]/80 p-3.5 space-y-2.5 text-xs text-zinc-200">
+              <div className="rounded-xl border border-purple-500/25 bg-[#141413]/80 p-3.5 space-y-2.5 text-xs text-zinc-200">
                 <div className="flex items-center gap-2.5">
                   <Check className="w-4 h-4 text-purple-400 shrink-0" aria-hidden="true" />
                   <span>Access to VEX Flash, VEX Intelligence &amp; VEX Turbo</span>
@@ -187,7 +194,7 @@ export function VexProUpgradeModal({
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Check className="w-4 h-4 text-purple-400 shrink-0" aria-hidden="true" />
-                  <span>Only ₱100 / month · Backend-verified subscription</span>
+                  <span>Only ₱200 / month · Backend-verified subscription</span>
                 </div>
               </div>
 
@@ -237,10 +244,12 @@ export function VexProUpgradeModal({
 interface VexModelDropdownProps {
   state: VexModelsPublicState | null;
   activeModelId: VexModelId;
+  activeEffort?: VexEffortLevel;
   onSelectModel: (id: VexModelId) => void;
   onRequestProUpgrade?: () => void;
   disabled?: boolean;
   onOpenDetails: () => void;
+  onOpenEffort?: () => void;
   isAdmin: boolean;
   onOpenAdmin: () => void;
 }
@@ -248,10 +257,12 @@ interface VexModelDropdownProps {
 export function VexModelDropdown({
   state,
   activeModelId,
+  activeEffort = DEFAULT_VEX_EFFORT,
   onSelectModel,
   onRequestProUpgrade,
   disabled = false,
   onOpenDetails,
+  onOpenEffort,
   isAdmin,
   onOpenAdmin,
 }: VexModelDropdownProps) {
@@ -299,7 +310,7 @@ export function VexModelDropdown({
 
     const spaceAbove = Math.max(0, rect.top - margin - gap);
     const spaceBelow = Math.max(0, vh - rect.bottom - margin - gap);
-    const estimatedHeight = 330;
+    const estimatedHeight = 360;
 
     const openAbove =
       spaceAbove >= estimatedHeight || (spaceBelow < estimatedHeight && spaceAbove >= spaceBelow);
@@ -387,6 +398,7 @@ export function VexModelDropdown({
   const activeBal = state?.balances?.[activeModelId] ?? null;
   const activeProLocked =
     activeConfig.requiredPlan === 'pro' && !state?.hasProAccess;
+  const effortCfg = VEX_EFFORT_CONFIGS[activeEffort] ?? VEX_EFFORT_CONFIGS.medium;
 
   const menuContent = (
     <AnimatePresence>
@@ -430,15 +442,15 @@ export function VexModelDropdown({
               boxSizing: 'border-box',
               zIndex: 70,
             }}
-            className="flex flex-col rounded-2xl border border-zinc-800 bg-[#111113] text-zinc-100 shadow-2xl overflow-hidden"
+            className="flex flex-col rounded-2xl border border-zinc-800 bg-[#1B1B19] text-zinc-100 shadow-2xl overflow-hidden"
           >
-            <div className="px-3.5 py-2.5 border-b border-zinc-800/80 bg-[#09090B] flex items-center justify-between gap-2 shrink-0">
+            <div className="px-3.5 py-2.5 border-b border-zinc-800/80 bg-[#141413] flex items-center justify-between gap-2 shrink-0">
               <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-400">
                 Select VEX Model
               </span>
               <span
                 className={`text-[11px] font-semibold ${
-                  state?.hasProAccess ? 'text-purple-300' : 'text-[#4ADE80]'
+                  state?.hasProAccess ? 'text-purple-300' : 'text-[#D97757]'
                 }`}
               >
                 {state?.hasProAccess ? 'Vex Pro 👑' : 'Vex Free'}
@@ -474,9 +486,9 @@ export function VexModelDropdown({
                       isSelected
                         ? model.requiredPlan === 'pro'
                           ? 'bg-purple-500/15 border-purple-500/65 text-white'
-                          : 'bg-[#22C55E]/10 border-[#22C55E]/65 text-white'
+                          : 'bg-[#D97757]/10 border-[#D97757]/65 text-white'
                         : proLocked
-                        ? 'border-zinc-800/80 bg-[#09090B]/70 text-zinc-300 hover:border-purple-500/50'
+                        ? 'border-zinc-800/80 bg-[#141413]/70 text-zinc-300 hover:border-purple-500/50'
                         : 'border-transparent text-zinc-200 hover:bg-zinc-900'
                     }`}
                   >
@@ -486,7 +498,7 @@ export function VexModelDropdown({
                           isSelected
                             ? model.requiredPlan === 'pro'
                               ? 'bg-purple-600 text-white border-purple-500'
-                              : 'bg-[#22C55E] text-[#041D0E] border-[#22C55E]'
+                              : 'bg-[#D97757] text-[#141413] border-[#D97757]'
                             : proLocked
                             ? 'bg-purple-500/10 text-purple-300 border-purple-500/30'
                             : 'bg-zinc-900 text-zinc-300 border-zinc-800'
@@ -534,7 +546,7 @@ export function VexModelDropdown({
                           className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${
                             model.requiredPlan === 'pro'
                               ? 'bg-purple-600 text-white'
-                              : 'bg-[#22C55E] text-[#041D0E]'
+                              : 'bg-[#D97757] text-[#141413]'
                           }`}
                         >
                           <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
@@ -550,32 +562,56 @@ export function VexModelDropdown({
               })}
             </div>
 
-            <div className="shrink-0 border-t border-zinc-800 bg-[#09090B] px-3 py-2.5 flex items-center justify-between gap-2 text-[11px]">
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  onOpenDetails();
-                }}
-                className="text-zinc-400 hover:text-purple-300 transition-colors cursor-pointer text-left truncate min-w-0 font-medium"
-              >
-                {activeBal
-                  ? `Compare models & quota (${formatQuotaPct(activeBal.remainingBps)} left)`
-                  : 'Compare models & quota'}
-              </button>
-              {isAdmin && (
+            <div className="shrink-0 border-t border-zinc-800 bg-[#141413] px-3 py-2 flex flex-col gap-1.5 text-[11px]">
+              {onOpenEffort && (
                 <button
                   type="button"
                   onClick={() => {
                     setOpen(false);
-                    onOpenAdmin();
+                    onOpenEffort();
                   }}
-                  className="text-zinc-300 hover:text-white inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  className="w-full flex items-center justify-between gap-2 px-1 py-1 rounded-lg text-zinc-200 hover:bg-zinc-900 transition-colors cursor-pointer"
                 >
-                  <Settings2 className="w-3 h-3" aria-hidden="true" />
-                  Admin
+                  <span className="font-medium">Effort</span>
+                  <span className="inline-flex items-center gap-1.5 text-zinc-400">
+                    {effortCfg.recommended && (
+                      <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-200">
+                        Recommended
+                      </span>
+                    )}
+                    <span className="font-semibold text-white">{effortCfg.label}</span>
+                    <span className="text-[10px] text-zinc-400 tabular-nums">({effortCfg.multiplierLabel})</span>
+                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
                 </button>
               )}
+              <div className="flex items-center justify-between gap-2 px-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenDetails();
+                  }}
+                  className="text-zinc-400 hover:text-[#D97757] transition-colors cursor-pointer text-left truncate min-w-0 font-medium"
+                >
+                  {activeBal
+                    ? `Models & Effort (${formatQuotaPct(activeBal.remainingBps)} left)`
+                    : 'Models & Effort'}
+                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      onOpenAdmin();
+                    }}
+                    className="text-zinc-300 hover:text-white inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <Settings2 className="w-3 h-3" aria-hidden="true" />
+                    Admin
+                  </button>
+                )}
+              </div>
             </div>
           </motion.div>
         </>
@@ -603,21 +639,21 @@ export function VexModelDropdown({
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Select AI model. Current: ${formatModelDisplayName(activeModelId)}`}
-        className={`min-h-[38px] sm:min-h-[36px] max-w-[165px] sm:max-w-[240px] px-2.5 sm:px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap ${
+        aria-label={`Select AI model. Current: ${formatModelDisplayName(activeModelId)}, Effort ${effortCfg.label}`}
+        className={`min-h-[38px] sm:min-h-[36px] max-w-[185px] sm:max-w-[260px] px-2.5 sm:px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap ${
           open
-            ? 'border-[#22C55E]/70 bg-[#22C55E]/10 text-zinc-950 dark:text-white'
-            : 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-[#161619] hover:border-[#22C55E]/45 text-zinc-900 dark:text-zinc-100'
+            ? 'border-[#D97757]/70 bg-[#D97757]/10 text-zinc-950 dark:text-white'
+            : 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-[#20201E] hover:border-[#D97757]/45 text-zinc-900 dark:text-zinc-100'
         }`}
       >
         {activeProLocked ? (
           <Lock className="w-3.5 h-3.5 shrink-0 text-purple-500 dark:text-purple-400" aria-hidden="true" />
         ) : (
-          <ActiveIcon className="w-3.5 h-3.5 shrink-0 text-[#16A34A] dark:text-[#4ADE80]" aria-hidden="true" />
+          <ActiveIcon className="w-3.5 h-3.5 shrink-0 text-[#C86A4B] dark:text-[#D97757]" aria-hidden="true" />
         )}
         <span className="truncate font-semibold min-w-0">{formatModelDisplayName(activeModelId)}</span>
-        <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/5 text-[9px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300 shrink-0">
-          {getTierBadgeLabel(activeModelId)}
+        <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/5 text-[9px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300 shrink-0 tabular-nums">
+          {effortCfg.label} · {effortCfg.multiplierLabel}
         </span>
         <ChevronDown
           className={`w-3.5 h-3.5 shrink-0 text-zinc-500 dark:text-zinc-400 transition-transform duration-200 ${
@@ -634,353 +670,606 @@ export function VexModelDropdown({
 
 interface VexModelSelectorModalProps {
   open: boolean;
+  initialView?: 'models' | 'effort';
   onClose: () => void;
   state: VexModelsPublicState | null;
   activeModelId: VexModelId;
+  activeEffort?: VexEffortLevel;
   onSelectModel: (id: VexModelId) => void;
+  onSelectEffort?: (effort: VexEffortLevel) => void;
   onRequestProUpgrade?: () => void;
   isAdmin: boolean;
   onOpenAdmin: () => void;
 }
 
+const SHEET_EASE = [0.22, 1, 0.36, 1] as const;
+
 export function VexModelSelectorModal({
   open,
+  initialView = 'models',
   onClose,
   state,
   activeModelId,
+  activeEffort = DEFAULT_VEX_EFFORT,
   onSelectModel,
+  onSelectEffort,
   onRequestProUpgrade,
   isAdmin,
   onOpenAdmin,
 }: VexModelSelectorModalProps) {
+  const [mounted, setMounted] = useState(false);
+  const [sheetView, setSheetView] = useState<'models' | 'effort'>(initialView);
   const [tab, setTab] = useState<'models' | 'history'>('models');
+  const dragControls = useDragControls();
+  const sheetScrollRef = useRef<HTMLDivElement | null>(null);
+  const returnTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setSheetView(initialView);
+      setTab('models');
+    } else if (returnTimerRef.current !== null) {
+      window.clearTimeout(returnTimerRef.current);
+      returnTimerRef.current = null;
+    }
+  }, [open, initialView]);
+
+  useEffect(() => {
+    return () => {
+      if (returnTimerRef.current !== null) {
+        window.clearTimeout(returnTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (sheetView === 'effort') {
+          setSheetView('models');
+        } else {
+          onClose();
+        }
+      }
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  }, [open, sheetView, onClose]);
 
-  if (!open || !state) return null;
+  const models: VexModelConfig[] = state?.models?.length
+    ? state.models
+    : VEX_MODEL_IDS.map((id) => DEFAULT_VEX_MODEL_CONFIGS[id]);
+  const effortCfg = VEX_EFFORT_CONFIGS[activeEffort] ?? VEX_EFFORT_CONFIGS.medium;
+  const activeBal = state?.balances?.[activeModelId];
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
-      onClick={onClose}
-    >
-      <motion.div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Select VEX AI model"
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl border border-zinc-800 bg-[#111113] text-zinc-100 shadow-2xl overflow-hidden max-h-[86dvh] flex flex-col"
-      >
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-zinc-800 shrink-0">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-base font-bold text-white">VEX AI Models</h2>
-              <span
-                className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
-                  state.hasProAccess
-                    ? 'bg-purple-500/20 border-purple-500/45 text-purple-300'
-                    : 'bg-zinc-900 border-zinc-700 text-zinc-300'
-                }`}
-              >
-                {state.hasProAccess ? 'Vex Pro 👑' : 'Vex Free'}
-              </span>
-            </div>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              VEX Flash is Free. VEX Intelligence &amp; VEX Turbo are exclusive to VEX Pro (₱100/month).
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close model selector"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-900 cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  const handleChooseEffort = (effort: VexEffortLevel) => {
+    onSelectEffort?.(effort);
+    if (returnTimerRef.current !== null) {
+      window.clearTimeout(returnTimerRef.current);
+    }
+    returnTimerRef.current = window.setTimeout(() => {
+      returnTimerRef.current = null;
+      setSheetView('models');
+    }, 150);
+  };
 
-        {/* Tabs */}
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-zinc-800 bg-[#09090B] shrink-0">
-          <div className="inline-flex items-center gap-1 rounded-xl bg-[#111113] p-1 border border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setTab('models')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                tab === 'models'
-                  ? 'bg-[#22C55E] text-[#041D0E] font-bold'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Models
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('history')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                tab === 'history'
-                  ? 'bg-[#22C55E] text-[#041D0E] font-bold'
-                  : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              <History className="w-3.5 h-3.5" />
-              Usage ({state.history.length})
-            </button>
-          </div>
-
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenAdmin();
-              }}
-              className="px-3 py-1.5 rounded-xl border border-zinc-800 bg-[#111113] hover:bg-zinc-900 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Settings2 className="w-3.5 h-3.5 text-[#4ADE80]" />
-              Admin
-            </button>
-          )}
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto touch-scroll p-4 sm:p-5 space-y-3">
-          {tab === 'models' ? (
-            state.models.map((model: VexModelConfig) => {
-              const Icon = getModelIcon(model.id);
-              const bal: VexModelBalance = state.balances[model.id];
-              const providerReady = state.providerAvailability[model.provider];
-              const proLocked = model.requiredPlan === 'pro' && !state.hasProAccess;
-              const unavailable = !model.enabled || !providerReady || proLocked;
-              const isSelected = activeModelId === model.id && !proLocked;
-              const pctRemaining = bal
-                ? Math.min(100, Math.round((bal.remainingBps / Math.max(1, bal.maxBps)) * 100))
-                : 100;
-              const latency = state.latencyStats[model.id];
-              const tierBadge = getTierBadgeLabel(model.id);
-              const accessLabel = getTierAccessLabel(model.id, proLocked);
-
-              return (
-                <motion.button
-                  key={model.id}
-                  type="button"
-                  disabled={!model.enabled || !providerReady}
-                  aria-disabled={proLocked || undefined}
-                  whileTap={{ scale: 0.99 }}
-                  onClick={() => {
-                    if (proLocked) {
-                      onClose();
-                      onRequestProUpgrade?.();
-                      return;
-                    }
-                    onSelectModel(model.id);
+  const sheetPortal = (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="vex-bottom-sheet-overlay"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
+          onClick={onClose}
+          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/65"
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            {sheetView === 'models' ? (
+              <motion.div
+                key="vex-model-bottom-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Select VEX AI model"
+                initial={{ y: '100%', opacity: 0.96 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: '100%', opacity: 0.96 }}
+                transition={{ duration: 0.28, ease: SHEET_EASE }}
+                drag="y"
+                dragControls={dragControls}
+                dragListener={false}
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0, bottom: 0.55 }}
+                onDragEnd={(_, info) => {
+                  if (info.offset.y > 75 || info.velocity.y > 420) {
                     onClose();
-                  }}
-                  className={`relative w-full text-left rounded-2xl border p-4 transition-all ${
-                    !model.enabled || !providerReady
-                      ? 'border-zinc-800/80 bg-[#09090B]/60 opacity-65 cursor-not-allowed'
-                      : proLocked
-                      ? 'border-purple-500/25 bg-[#0D0B14] hover:border-purple-500/60 cursor-pointer'
-                      : isSelected
-                      ? model.requiredPlan === 'pro'
-                        ? 'border-purple-500 bg-purple-500/10 shadow-[0_0_0_1px_rgba(168,85,247,0.35)] cursor-pointer'
-                        : 'border-[#22C55E] bg-[#22C55E]/[0.08] shadow-[0_0_0_1px_rgba(34,197,94,0.3)] cursor-pointer'
-                      : 'border-zinc-800 bg-[#09090B] hover:border-zinc-600 cursor-pointer'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
-                          isSelected && !unavailable
-                            ? model.requiredPlan === 'pro'
-                              ? 'bg-purple-600 text-white border-purple-500'
-                              : 'bg-[#22C55E] text-[#041D0E] border-[#22C55E]'
-                            : proLocked
-                            ? 'bg-purple-500/15 text-purple-300 border-purple-500/35'
-                            : 'bg-zinc-900 text-zinc-200 border-zinc-800'
-                        }`}
-                      >
-                        {proLocked ? <Lock className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-display text-sm sm:text-base font-bold text-white inline-flex items-center gap-1.5">
-                            <span>{formatModelDisplayName(model.id)}</span>
-                            {proLocked && <span aria-hidden="true">🔒</span>}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider ${
-                              tierBadge === 'PRO'
-                                ? 'border-purple-500/50 bg-purple-500/20 text-purple-200'
-                                : 'border-zinc-700 bg-zinc-900 text-zinc-200'
-                            }`}
-                          >
-                            {tierBadge}
-                          </span>
-                          <span
-                            className={`text-[11px] font-medium ${
-                              proLocked ? 'text-purple-300' : 'text-[#4ADE80]'
-                            }`}
-                          >
-                            {accessLabel}
-                          </span>
-                          {!unavailable && (
-                            <span className="text-[11px] font-medium text-[#4ADE80]">
-                              · Ready
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-zinc-400 leading-relaxed">
-                          {model.description}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-400 tabular-nums pt-0.5">
-                          <span>
-                            Standard: <strong className="text-zinc-200">{formatQuotaPct(model.standardCostBps)}</strong>
-                          </span>
-                          <span>
-                            Complex: <strong className="text-zinc-200">{formatQuotaPct(model.complexCostBps)}</strong>
-                          </span>
-                          <span>
-                            Context: <strong className="text-zinc-200">{model.contextHistoryLimit} msgs</strong>
-                          </span>
-                          {latency?.samples > 0 && latency.avgLatencyMs !== null && (
-                            <span>Avg {(latency.avgLatencyMs / 1000).toFixed(1)}s</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="shrink-0 flex flex-col items-end gap-1.5">
-                      {isSelected && !unavailable ? (
-                        <span
-                          className={`w-6 h-6 rounded-lg inline-flex items-center justify-center ${
-                            model.requiredPlan === 'pro'
-                              ? 'bg-purple-600 text-white'
-                              : 'bg-[#22C55E] text-[#041D0E]'
-                          }`}
-                        >
-                          <Check className="w-4 h-4 stroke-[2.5]" />
-                        </span>
-                      ) : proLocked ? (
-                        <span className="px-2.5 py-1 rounded-lg bg-purple-500/20 border border-purple-500/45 text-[10px] font-semibold text-purple-200 inline-flex items-center gap-1">
-                          <Lock className="w-3 h-3" />
-                          Pro
-                        </span>
-                      ) : null}
-                      <span className="text-xs font-mono font-semibold text-white tabular-nums">
-                        {bal ? formatQuotaPct(bal.remainingBps) : '100%'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Independent quota bar */}
-                  <div className="mt-3 space-y-1">
-                    <div className="h-1.5 w-full rounded-full bg-zinc-900 overflow-hidden border border-zinc-800">
-                      <div
-                        className={`h-full transition-all duration-300 ${
-                          model.requiredPlan === 'pro'
-                            ? 'bg-purple-500'
-                            : isSelected
-                            ? 'bg-[#22C55E]'
-                            : 'bg-zinc-400'
-                        }`}
-                        style={{ width: `${pctRemaining}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] text-zinc-500">
-                      <span>{model.separateProQuota ? 'Dedicated Vex Pro pool' : 'Vex Free allowance'}</span>
-                      <span className="tabular-nums">
-                        {bal ? `${bal.usedPct}`.replace(/\.0$/, '') : '0'}% used
-                      </span>
-                    </div>
-                  </div>
-
-                  {unavailable && (
-                    <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-purple-500/30 bg-[#12101A] px-3 py-2 text-[11px] text-zinc-200">
-                      <span className="inline-flex items-center gap-1.5">
-                        {proLocked ? (
-                          <Crown className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                        ) : (
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        )}
-                        <span>
-                          {proLocked
-                            ? 'Tap to unlock Vex Pro 👑 (₱100/month) and access this model.'
-                            : !model.enabled
-                            ? model.statusMessage || 'Temporarily disabled by an administrator.'
-                            : 'Model service is temporarily unavailable on the server.'}
-                        </span>
-                      </span>
-                    </div>
-                  )}
-                </motion.button>
-              );
-            })
-          ) : state.history.length === 0 ? (
-            <div className="py-12 text-center text-xs text-zinc-500">
-              No model usage history yet. Charged requests and unbilled failures will appear here.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {state.history.map((entry) => (
+                  }
+                }}
+                onClick={(e) => e.stopPropagation()}
+                style={{ willChange: 'transform' }}
+                className="w-full max-w-lg rounded-t-[26px] border-t border-x border-[#343431] bg-[#1B1B19] text-[#F5F4F0] shadow-2xl overflow-hidden max-h-[86dvh] flex flex-col pb-[max(12px,env(safe-area-inset-bottom,0px))]"
+              >
+                {/* Drag Handle + Header */}
                 <div
-                  key={entry.id}
-                  className="rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs"
+                  onPointerDown={(e) => {
+                    if (!(e.target as HTMLElement).closest('button')) {
+                      dragControls.start(e);
+                    }
+                  }}
+                  className="shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-white">
-                        {formatModelDisplayName(entry.modelId)}
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-300 capitalize">
-                        {entry.complexity}
-                      </span>
+                  <div className="flex justify-center pt-2.5 pb-1">
+                    <span className="w-9 h-1 rounded-full bg-[#4A4945]" aria-hidden="true" />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-2 pb-3 border-b border-[#30302E]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h2 className="font-display text-base font-semibold text-[#F5F4F0] truncate">
+                        Select model
+                      </h2>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                          entry.status === 'charged'
-                            ? 'bg-[#22C55E]/15 text-[#4ADE80]'
-                            : 'bg-zinc-900 text-zinc-400 border border-zinc-800'
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border shrink-0 ${
+                          state?.hasProAccess
+                            ? 'bg-purple-500/20 border-purple-500/45 text-purple-300'
+                            : 'bg-[#252522] border-[#3A3936] text-[#A5A49F]'
                         }`}
                       >
-                        {entry.status === 'charged'
-                          ? 'Charged'
-                          : entry.status === 'refunded'
-                          ? 'Refunded'
-                          : entry.status === 'blocked'
-                          ? 'Blocked (0%)'
-                          : 'Failed (0%)'}
+                        {state?.hasProAccess ? 'Vex Pro 👑' : 'Free'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-500 truncate">
-                      {new Date(entry.timestamp).toLocaleString()}
-                      {entry.latencyMs ? ` · ${(entry.latencyMs / 1000).toFixed(1)}s` : ''}
-                      {entry.note ? ` · ${entry.note}` : ''}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0 tabular-nums">
-                    <p className={`font-semibold ${entry.costPct > 0 ? 'text-white' : 'text-zinc-400'}`}>
-                      {entry.costPct > 0 ? `-${formatQuotaPct(entry.costBps)}` : '0%'}
-                    </p>
-                    <p className="text-[10px] text-zinc-500">
-                      {formatQuotaPct(entry.balanceAfterBps)} left
-                    </p>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setTab((prev) => (prev === 'models' ? 'history' : 'models'))}
+                        aria-label={tab === 'models' ? 'View usage history' : 'Back to models list'}
+                        title={tab === 'models' ? 'Usage history' : 'Models'}
+                        className={`h-8 px-2.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                          tab === 'history'
+                            ? 'bg-[#D97757] text-[#141413] font-semibold'
+                            : 'bg-[#262624] text-[#A5A49F] hover:text-[#F5F4F0]'
+                        }`}
+                      >
+                        <History className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span className="hidden xs:inline">{tab === 'history' ? 'Models' : 'Usage'}</span>
+                      </button>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenAdmin();
+                          }}
+                          aria-label="Model Admin settings"
+                          className="w-8 h-8 rounded-full bg-[#262624] hover:bg-[#30302E] text-[#A5A49F] hover:text-[#F5F4F0] flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close model selector"
+                        className="w-8 h-8 rounded-full bg-[#262624] hover:bg-[#30302E] text-[#A5A49F] hover:text-[#F5F4F0] flex items-center justify-center cursor-pointer transition-colors"
+                      >
+                        <X className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </motion.div>
-    </div>
+
+                {/* Body */}
+                <div
+                  ref={sheetScrollRef}
+                  className="flex-1 overflow-y-auto touch-scroll px-4 sm:px-5 pt-3 pb-2 space-y-2.5"
+                >
+                  {tab === 'models' ? (
+                    <>
+                      {models.map((model: VexModelConfig) => {
+                        const Icon = getModelIcon(model.id);
+                        const bal: VexModelBalance | undefined = state?.balances?.[model.id];
+                        const providerReady = state ? state.providerAvailability[model.provider] : true;
+                        const proLocked = model.requiredPlan === 'pro' && !state?.hasProAccess;
+                        const unavailable = !model.enabled || !providerReady || proLocked;
+                        const isSelected = activeModelId === model.id && !proLocked;
+                        const pctRemaining = bal
+                          ? Math.min(100, Math.round((bal.remainingBps / Math.max(1, bal.maxBps)) * 100))
+                          : 100;
+                        const tierBadge = getTierBadgeLabel(model.id);
+                        const accessLabel = getTierAccessLabel(model.id, proLocked);
+                        const costAtEffort = estimateVexQuotaCost(model, 'standard', activeEffort);
+
+                        return (
+                          <button
+                            key={model.id}
+                            type="button"
+                            disabled={!model.enabled || !providerReady}
+                            aria-disabled={proLocked || undefined}
+                            onClick={() => {
+                              if (proLocked) {
+                                onClose();
+                                onRequestProUpgrade?.();
+                                return;
+                              }
+                              onSelectModel(model.id);
+                              onClose();
+                            }}
+                            className={`relative w-full text-left rounded-2xl border p-3.5 transition-colors active:scale-[0.99] ${
+                              !model.enabled || !providerReady
+                                ? 'border-[#2E2E2B] bg-[#141413]/60 opacity-60 cursor-not-allowed'
+                                : proLocked
+                                ? 'border-purple-500/25 bg-[#15121D] hover:border-purple-500/55 cursor-pointer'
+                                : isSelected
+                                ? model.requiredPlan === 'pro'
+                                  ? 'border-purple-500/70 bg-purple-500/[0.1] cursor-pointer'
+                                  : 'border-[#D97757]/70 bg-[#D97757]/[0.08] cursor-pointer'
+                                : 'border-[#30302E] bg-[#20201E] hover:border-[#4A4945] cursor-pointer'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-start gap-3 min-w-0">
+                                <div
+                                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
+                                    isSelected && !unavailable
+                                      ? model.requiredPlan === 'pro'
+                                        ? 'bg-purple-600 text-white border-purple-500'
+                                        : 'bg-[#D97757] text-[#141413] border-[#D97757]'
+                                      : proLocked
+                                      ? 'bg-purple-500/15 text-purple-300 border-purple-500/35'
+                                      : 'bg-[#2A2A27] text-[#D6D5CE] border-[#3A3936]'
+                                  }`}
+                                >
+                                  {proLocked ? <Lock className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
+                                </div>
+                                <div className="min-w-0 space-y-0.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-display text-sm font-semibold text-white">
+                                      {formatModelDisplayName(model.id)}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded border text-[9px] font-bold uppercase tracking-wider ${
+                                        tierBadge === 'PRO'
+                                          ? 'border-purple-500/50 bg-purple-500/20 text-purple-200'
+                                          : 'border-[#3A3936] bg-[#262624] text-[#D6D5CE]'
+                                      }`}
+                                    >
+                                      {tierBadge}
+                                    </span>
+                                    <span
+                                      className={`text-[11px] font-medium ${
+                                        proLocked ? 'text-purple-300' : 'text-[#A5A49F]'
+                                      }`}
+                                    >
+                                      {accessLabel}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-[#A5A49F] leading-snug">
+                                    {model.description}
+                                  </p>
+                                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#8E8D86] tabular-nums pt-0.5">
+                                    <span>
+                                      Cost ({effortCfg.multiplierLabel}):{' '}
+                                      <strong className="text-[#D6D5CE]">
+                                        {formatQuotaPct(costAtEffort.costBps)}
+                                      </strong>
+                                    </span>
+                                    <span>·</span>
+                                    <span>
+                                      {bal ? `${formatQuotaPct(bal.remainingBps)} left` : '100% left'}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="shrink-0 flex flex-col items-end gap-1 pt-0.5">
+                                {isSelected && !unavailable ? (
+                                  <span
+                                    className={`w-6 h-6 rounded-full inline-flex items-center justify-center ${
+                                      model.requiredPlan === 'pro'
+                                        ? 'bg-purple-600 text-white'
+                                        : 'bg-[#D97757] text-[#141413]'
+                                    }`}
+                                  >
+                                    <Check className="w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true" />
+                                  </span>
+                                ) : proLocked ? (
+                                  <span className="px-2 py-0.5 rounded-lg bg-purple-500/20 border border-purple-500/45 text-[10px] font-semibold text-purple-200 inline-flex items-center gap-1">
+                                    <Lock className="w-3 h-3" aria-hidden="true" />
+                                    Pro
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+
+                            <div className="mt-2.5 h-1 w-full rounded-full bg-[#141413] overflow-hidden">
+                              <div
+                                className={`h-full transition-all duration-300 ${
+                                  model.requiredPlan === 'pro'
+                                    ? 'bg-purple-500'
+                                    : isSelected
+                                    ? 'bg-[#D97757]'
+                                    : 'bg-[#5C5B55]'
+                                }`}
+                                style={{ width: `${pctRemaining}%` }}
+                              />
+                            </div>
+
+                            {unavailable && (
+                              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#D6D5CE]">
+                                {proLocked ? (
+                                  <Crown className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                                ) : (
+                                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                )}
+                                <span>
+                                  {proLocked
+                                    ? 'Tap to unlock Vex Pro (₱200/month).'
+                                    : !model.enabled
+                                    ? model.statusMessage || 'Temporarily disabled by an administrator.'
+                                    : 'Model service is temporarily unavailable.'}
+                                </span>
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+
+                      {/* Subtle Divider + Effort Settings Row (matches reference video bottom sheet) */}
+                      <div className="pt-1 border-t border-[#30302E]">
+                        <button
+                          type="button"
+                          onClick={() => setSheetView('effort')}
+                          className="w-full rounded-2xl px-3.5 py-3 bg-[#20201E] hover:bg-[#272724] border border-[#30302E] hover:border-[#4A4945] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer active:scale-[0.99]"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-[#F5F4F0]">Effort</div>
+                            <div className="text-[11px] text-[#8E8D86] tabular-nums">
+                              {effortCfg.multiplierLabel} quota consumption
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {effortCfg.recommended && (
+                              <span className="px-2 py-0.5 rounded-md bg-[#2D2D2A] border border-[#3E3D39] text-[11px] font-medium text-[#D6D5CE]">
+                                Recommended
+                              </span>
+                            )}
+                            <span className="text-sm font-medium text-[#F5F4F0] flex items-center gap-1">
+                              <span>{effortCfg.label}</span>
+                              <span className="text-xs text-[#A5A49F] tabular-nums">
+                                ({effortCfg.multiplierLabel})
+                              </span>
+                            </span>
+                            <ChevronRight className="w-4 h-4 text-[#A5A49F]" aria-hidden="true" />
+                          </div>
+                        </button>
+                      </div>
+
+                      <p className="px-1 pt-0.5 pb-1 text-[11px] text-[#8E8D86] leading-relaxed">
+                        {activeBal
+                          ? `${formatModelDisplayName(activeModelId)} has ${formatQuotaPct(
+                              activeBal.remainingBps
+                            )} remaining · Applied with ${effortCfg.label} (${effortCfg.multiplierLabel}) effort.`
+                          : `Effort ${effortCfg.label} (${effortCfg.multiplierLabel}) is saved automatically for future conversations.`}
+                      </p>
+                    </>
+                  ) : !state || state.history.length === 0 ? (
+                    <div className="py-12 text-center text-xs text-[#8E8D86]">
+                      No model usage history yet. Charged requests and unbilled failures will appear here.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 pb-2">
+                      {state.history.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="rounded-xl border border-[#30302E] bg-[#141413] px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-semibold text-white">
+                                {formatModelDisplayName(entry.modelId)}
+                              </span>
+                              {entry.effort && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#252522] border border-[#3A3936] text-[10px] text-[#D6D5CE] capitalize tabular-nums">
+                                  {entry.effort}
+                                  {entry.effortMultiplier ? ` (${entry.effortMultiplier}x)` : ''}
+                                </span>
+                              )}
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                                  entry.status === 'charged'
+                                    ? 'bg-[#D97757]/15 text-[#D97757]'
+                                    : 'bg-[#252522] text-[#A5A49F] border border-[#3A3936]'
+                                }`}
+                              >
+                                {entry.status === 'charged'
+                                  ? 'Charged'
+                                  : entry.status === 'refunded'
+                                  ? 'Refunded'
+                                  : entry.status === 'blocked'
+                                  ? 'Blocked (0%)'
+                                  : 'Failed (0%)'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#8E8D86] truncate">
+                              {new Date(entry.timestamp).toLocaleString()}
+                              {entry.latencyMs ? ` · ${(entry.latencyMs / 1000).toFixed(1)}s` : ''}
+                              {entry.note ? ` · ${entry.note}` : ''}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0 tabular-nums">
+                            <p
+                              className={`font-semibold ${
+                                entry.costPct > 0 ? 'text-white' : 'text-[#A5A49F]'
+                              }`}
+                            >
+                              {entry.costPct > 0 ? `-${formatQuotaPct(entry.costBps)}` : '0%'}
+                            </p>
+                            <p className="text-[10px] text-[#8E8D86]">
+                              {formatQuotaPct(entry.balanceAfterBps)} left
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            ) : (
+              /* Effort Settings Bottom Sheet — same slide-up animation & swipe-down-to-dismiss */
+              <motion.div
+                key="vex-effort-bottom-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Select AI Effort"
+                initial={{ y: '100%', opacity: 0.96 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: '100%', opacity: 0.96 }}
+                transition={{ duration: 0.26, ease: SHEET_EASE }}
+                drag="y"
+                dragControls={dragControls}
+                dragListener={false}
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0, bottom: 0.55 }}
+                onDragEnd={(_, info) => {
+                  if (info.offset.y > 75 || info.velocity.y > 420) {
+                    onClose();
+                  }
+                }}
+                onClick={(e) => e.stopPropagation()}
+                style={{ willChange: 'transform' }}
+                className="w-full max-w-lg rounded-t-[26px] border-t border-x border-[#343431] bg-[#1B1B19] text-[#F5F4F0] shadow-2xl overflow-hidden max-h-[86dvh] flex flex-col pb-[max(14px,env(safe-area-inset-bottom,0px))]"
+              >
+                <div
+                  onPointerDown={(e) => {
+                    if (!(e.target as HTMLElement).closest('button')) {
+                      dragControls.start(e);
+                    }
+                  }}
+                  className="shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+                >
+                  <div className="flex justify-center pt-2.5 pb-1">
+                    <span className="w-9 h-1 rounded-full bg-[#4A4945]" aria-hidden="true" />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-2 pb-3 border-b border-[#30302E]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setSheetView('models')}
+                        aria-label="Back to model selector"
+                        className="w-8 h-8 rounded-full bg-[#262624] hover:bg-[#30302E] text-[#D6D5CE] hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                      >
+                        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <h2 className="font-display text-base font-semibold text-[#F5F4F0]">
+                        Effort
+                      </h2>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      aria-label="Close effort settings"
+                      className="w-8 h-8 rounded-full bg-[#262624] hover:bg-[#30302E] text-[#A5A49F] hover:text-[#F5F4F0] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto touch-scroll px-4 sm:px-5 pt-3 pb-2 space-y-2.5">
+                  {VEX_EFFORT_LEVELS.map((levelId) => {
+                    const option = VEX_EFFORT_CONFIGS[levelId];
+                    const isSelected = activeEffort === option.id;
+
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => handleChooseEffort(option.id)}
+                        className={`w-full text-left rounded-2xl border p-3.5 transition-colors cursor-pointer active:scale-[0.99] ${
+                          isSelected
+                            ? 'border-[#D97757]/75 bg-[#D97757]/[0.09]'
+                            : 'border-[#30302E] bg-[#20201E] hover:border-[#4A4945]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1.5 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-display text-sm sm:text-[15px] font-semibold text-white">
+                                {option.label}
+                              </span>
+                              {option.recommended && (
+                                <span className="px-2 py-0.5 rounded-md bg-[#2E2E2B] border border-[#42413D] text-[10px] font-semibold text-[#E5E4DF]">
+                                  Recommended
+                                </span>
+                              )}
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums border ${
+                                  isSelected
+                                    ? 'bg-[#D97757]/20 border-[#D97757]/45 text-[#F2A68D]'
+                                    : 'bg-[#171715] border-[#343431] text-[#A5A49F]'
+                                }`}
+                              >
+                                {option.multiplierLabel} quota
+                              </span>
+                            </div>
+
+                            <ul className="space-y-0.5 text-xs text-[#A5A49F]">
+                              {option.highlights.map((item) => (
+                                <li key={item} className="flex items-center gap-1.5 leading-snug">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`w-1 h-1 rounded-full shrink-0 ${
+                                      isSelected ? 'bg-[#D97757]' : 'bg-[#6E6D67]'
+                                    }`}
+                                  />
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div className="shrink-0 pt-0.5">
+                            {isSelected ? (
+                              <span className="w-6 h-6 rounded-full bg-[#D97757] text-[#141413] inline-flex items-center justify-center">
+                                <Check className="w-3.5 h-3.5 stroke-[2.75]" aria-hidden="true" />
+                              </span>
+                            ) : (
+                              <span className="w-6 h-6 rounded-full border border-[#3E3D39] inline-block" />
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+
+                  <p className="px-1 pt-1 text-[11px] text-[#8E8D86] leading-relaxed">
+                    Higher effort improves multi-step reasoning and decodes messy spelling or grammar, while consuming quota faster ({effortCfg.multiplierLabel} active).
+                  </p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
+
+  const portalTarget =
+    mounted &&
+    typeof document !== 'undefined' &&
+    typeof HTMLElement !== 'undefined' &&
+    document.body instanceof HTMLElement
+      ? document.body
+      : null;
+
+  return portalTarget ? createPortal(sheetPortal, portalTarget) : null;
 }

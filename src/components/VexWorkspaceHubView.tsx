@@ -122,13 +122,13 @@ const DEFAULT_WORKSPACE_FILES: CodeAnalysisFileInput[] = [
   min-height: 100vh;
   display: grid;
   place-items: center;
-  background: #09090b;
+  background: #141413;
   color: #fafafa;
   font-family: system-ui, sans-serif;
 }
 .card {
   border: 1px solid #27272a;
-  background: #111113;
+  background: #1B1B19;
   border-radius: 16px;
   padding: 24px 28px;
   max-width: 360px;
@@ -140,7 +140,7 @@ button {
   border-radius: 10px;
   border: 0;
   background: #fafafa;
-  color: #09090b;
+  color: #141413;
   font-weight: 600;
   cursor: pointer;
 }`,
@@ -340,7 +340,7 @@ export function VexWorkspaceHubView({
   const previewHtml = useMemo(() => {
     const htmlEntry = files.find((f) => f.path.toLowerCase().endsWith('.html'));
     if (!htmlEntry) {
-      return `<!DOCTYPE html><html><body style="background:#09090b;color:#a1a1aa;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0"><p>Add an index.html file to see a live sandboxed preview.</p></body></html>`;
+      return `<!DOCTYPE html><html><body style="background:#141413;color:#a1a1aa;font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0"><p>Add an index.html file to see a live sandboxed preview.</p></body></html>`;
     }
     let html = sanitizeGeneratedHtml(htmlEntry.content);
     const cssFiles = files.filter((f) => f.path.toLowerCase().endsWith('.css'));
@@ -652,7 +652,7 @@ export function VexWorkspaceHubView({
   );
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[#09090B] text-zinc-100">
+    <div className="flex-1 min-h-0 flex flex-col bg-[#141413] text-zinc-100">
       {/* Header + Sub-nav */}
       <div className="border-b border-zinc-800 bg-zinc-950 px-3 sm:px-5 py-3 shrink-0 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -710,7 +710,7 @@ export function VexWorkspaceHubView({
         {hubTab === 'ide' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 max-w-7xl mx-auto">
             {/* File Explorer */}
-            <div className="lg:col-span-3 rounded-2xl border border-zinc-800 bg-[#111113] p-3 space-y-2.5">
+            <div className="lg:col-span-3 rounded-2xl border border-zinc-800 bg-[#1B1B19] p-3 space-y-2.5">
               <p className="text-xs font-semibold text-white">Project Explorer</p>
               <div className="space-y-1 max-h-56 overflow-auto">
                 {files.map((f) => (
@@ -758,7 +758,7 @@ export function VexWorkspaceHubView({
             </div>
 
             {/* File Editor */}
-            <div className="lg:col-span-5 rounded-2xl border border-zinc-800 bg-[#111113] p-3 flex flex-col gap-2">
+            <div className="lg:col-span-5 rounded-2xl border border-zinc-800 bg-[#1B1B19] p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-white truncate">{activeFile?.path}</p>
                 <span className="text-[10px] text-zinc-500 tabular-nums">
@@ -778,7 +778,7 @@ export function VexWorkspaceHubView({
             </div>
 
             {/* Live Sandboxed Preview + Console */}
-            <div className="lg:col-span-4 rounded-2xl border border-zinc-800 bg-[#111113] p-3 flex flex-col gap-2">
+            <div className="lg:col-span-4 rounded-2xl border border-zinc-800 bg-[#1B1B19] p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-white inline-flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" /> Sandboxed Live Preview
@@ -797,7 +797,7 @@ export function VexWorkspaceHubView({
                 title="VEX Workspace Live Preview"
                 sandbox="allow-scripts"
                 referrerPolicy="no-referrer"
-                className="w-full h-56 rounded-xl border border-zinc-800 bg-[#09090B]"
+                className="w-full h-56 rounded-xl border border-zinc-800 bg-[#141413]"
               />
               <div className="rounded-xl bg-zinc-950 border border-zinc-800 p-2 max-h-32 overflow-auto font-mono text-[11px] space-y-1">
                 <p className="text-[10px] text-zinc-500 uppercase tracking-wider">Debug Console</p>
@@ -814,7 +814,7 @@ export function VexWorkspaceHubView({
             </div>
 
             {/* Isolated Virtual Terminal */}
-            <div className="lg:col-span-12 rounded-2xl border border-zinc-800 bg-[#111113] p-3 space-y-2">
+            <div className="lg:col-span-12 rounded-2xl border border-zinc-800 bg-[#1B1B19] p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-white inline-flex items-center gap-1.5">
                   <Terminal className="w-3.5 h-3.5" /> Isolated Development Terminal (no host access)
@@ -901,7 +901,7 @@ export function VexWorkspaceHubView({
 
             {/* Bug Scan & Repair Report */}
             {analysisReport && (
-              <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-2">
+              <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-2">
                 <p className="text-xs font-bold text-white">{analysisReport.summary}</p>
                 {repairResult && (
                   <p className={`text-xs ${repairResult.verified ? 'text-emerald-300' : 'text-amber-300'}`}>
@@ -925,7 +925,7 @@ export function VexWorkspaceHubView({
             )}
 
             {/* Refactoring Card */}
-            <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-2">
+            <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-2">
               <p className="text-xs font-bold text-white inline-flex items-center gap-1.5">
                 <Wand2 className="w-3.5 h-3.5" /> Code Refactoring (preserves original backup)
               </p>
@@ -952,7 +952,7 @@ export function VexWorkspaceHubView({
 
             {/* QA Completion Report */}
             {qaReport && (
-              <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-2">
+              <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-2">
                 <p className="text-xs font-bold text-white">QA Completion Report — {qaReport.overallStatus.toUpperCase()}</p>
                 <p className="text-xs text-zinc-400">{qaReport.summary}</p>
                 {[...qaReport.failedChecks, ...qaReport.passedChecks, ...qaReport.warningChecks, ...qaReport.notRunChecks].map((c) => (
@@ -969,7 +969,7 @@ export function VexWorkspaceHubView({
 
             {/* Automated Test Report */}
             {testReport && (
-              <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-2">
+              <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-2">
                 <p className="text-xs font-bold text-white tabular-nums">
                   Test Report: {testReport.passed} passed · {testReport.failed} failed · {testReport.skipped} skipped
                 </p>
@@ -983,7 +983,7 @@ export function VexWorkspaceHubView({
             )}
 
             {/* Error Explainer */}
-            <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-2">
+            <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-2">
               <p className="text-xs font-bold text-white">Intelligent Error Explainer (verified vs hypotheses)</p>
               <textarea
                 value={errorInput}
@@ -1009,7 +1009,7 @@ export function VexWorkspaceHubView({
 
             {/* Docs Output */}
             {docsMarkdown && (
-              <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-2">
+              <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold text-white">Generated Documentation (README.md)</p>
                   <button
@@ -1032,7 +1032,7 @@ export function VexWorkspaceHubView({
         {hubTab === 'memory' && (
           <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Persistent Project Memory */}
-            <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-3">
+            <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-3">
               <p className="text-sm font-bold text-white inline-flex items-center gap-1.5">
                 <Database className="w-4 h-4" /> Persistent Project Memory
               </p>
@@ -1166,7 +1166,7 @@ export function VexWorkspaceHubView({
             </div>
 
             {/* Project Version Control */}
-            <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-3">
+            <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-3">
               <p className="text-sm font-bold text-white inline-flex items-center gap-1.5">
                 <History className="w-4 h-4" /> Project Version Control
               </p>
@@ -1223,7 +1223,7 @@ export function VexWorkspaceHubView({
 
         {/* ==================== TAB 4: MULTI-AGENT ORCHESTRATOR ==================== */}
         {hubTab === 'agents' && (
-          <div className="max-w-4xl mx-auto rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-4">
+          <div className="max-w-4xl mx-auto rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-4">
             <div>
               <p className="text-sm font-bold text-white inline-flex items-center gap-1.5">
                 <Bot className="w-4 h-4" /> Multi-Agent Orchestrator
@@ -1304,7 +1304,7 @@ export function VexWorkspaceHubView({
         {hubTab === 'ops' && (
           <div className="max-w-5xl mx-auto space-y-4">
             {/* Read-Only Performance Diagnostics */}
-            <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-3">
+            <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold text-white inline-flex items-center gap-1.5">
@@ -1352,7 +1352,7 @@ export function VexWorkspaceHubView({
             </div>
 
             {/* Server-side API Integration Manager */}
-            <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-3">
+            <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-3">
               <p className="text-sm font-bold text-white inline-flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4" /> API Integration Manager (server-side credentials only)
               </p>
@@ -1428,7 +1428,7 @@ export function VexWorkspaceHubView({
             </div>
 
             {/* GitHub Project Workflows */}
-            <div className="rounded-2xl border border-zinc-800 bg-[#111113] p-4 space-y-3">
+            <div className="rounded-2xl border border-zinc-800 bg-[#1B1B19] p-4 space-y-3">
               <p className="text-sm font-bold text-white inline-flex items-center gap-1.5">
                 <GitBranch className="w-4 h-4" /> GitHub Workflows
               </p>
@@ -1488,7 +1488,7 @@ export function VexWorkspaceHubView({
       {/* Confirmation Modal before destructive Rollback */}
       {pendingRollback && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="max-w-md w-full rounded-2xl border border-zinc-700 bg-[#111113] p-5 space-y-3">
+          <div className="max-w-md w-full rounded-2xl border border-zinc-700 bg-[#1B1B19] p-5 space-y-3">
             <p className="text-sm font-bold text-white">Confirm Version Rollback</p>
             <p className="text-xs text-zinc-300">
               Restoring <strong>&ldquo;{pendingRollback.label}&rdquo;</strong> ({pendingRollback.files.length} files) will replace your current workspace editor files. An automatic safety backup of your current files will be saved first.

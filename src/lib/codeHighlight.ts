@@ -138,7 +138,7 @@ export function tokenizeCodeForHighlight(code: string, _language = ''): Highligh
     ) {
       className = 'text-zinc-500 italic';
     } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('`')) {
-      className = 'text-[#4ADE80]';
+      className = 'text-[#D97757]';
     } else if (/^(0x[0-9a-fA-F]+|\d)/.test(tok)) {
       className = 'text-amber-300';
     } else if (KEYWORD_SET.has(tok) || KEYWORD_SET.has(tok.toLowerCase())) {
